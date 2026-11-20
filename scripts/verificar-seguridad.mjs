@@ -88,6 +88,7 @@ ok(!/includeSubDomains|preload/.test(/Strict-Transport-Security = "([^"]+)"/.exe
 const REF_STAGING_EJEMPLO = 'abcdefghij0123456789'
 const compilaciones = [
   ['producción', { VITE_APP_ENV: 'production', VITE_SUPABASE_URL: 'https://proyecto-ejemplo.supabase.co', VITE_SUPABASE_ANON_KEY: 'clave-publica-de-ejemplo' }, 'proyecto-ejemplo.supabase.co'],
+  ['staging', { VITE_APP_ENV: 'staging', VITE_SUPABASE_URL: `https://${REF_STAGING_EJEMPLO}.supabase.co`, VITE_SUPABASE_ANON_KEY: 'clave-publica-de-ejemplo', VITE_EXPECTED_SUPABASE_REF: REF_STAGING_EJEMPLO }, REF_STAGING_EJEMPLO + '.supabase.co'],
 ]
 for (const [nombre, variables, esperada] of compilaciones) {
   const salida = mkdtempSync(join(tmpdir(), 'gd-build-'))
@@ -107,6 +108,7 @@ for (const [nombre, variables, esperada] of compilaciones) {
     // La librería de Supabase nombra la palabra service_role en sus mensajes; lo que no debe existir son claves reales.
     ok(!/sb_secret_[A-Za-z0-9_-]{10,}/.test(js) && !/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/.test(js), `el build de ${nombre} no contiene claves privilegiadas ni tokens`)
     ok(js.includes(esperada), `el build de ${nombre} usa la URL configurada por variables de entorno`)
+    if (nombre === 'staging') ok(!js.includes('proyecto-ejemplo.supabase.co'), 'el build de staging no incrusta la URL de otro entorno')
   } catch (e) {
     ok(false, `no se pudo compilar para la comprobación de ${nombre}: ${String(e.message).split('\n')[0]}`)
   } finally {
@@ -118,4 +120,4 @@ if (fallos.length) {
   console.error(`\n${fallos.length} comprobación(es) de seguridad fallaron.`)
   process.exit(1)
 }
-console.log('\nSeparación local/producción y secretos: correcto.')
+console.log('\nSeparación local/staging/producción y secretos: correcto.')

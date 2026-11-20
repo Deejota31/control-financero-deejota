@@ -21,6 +21,8 @@
     "test:escaner": "node scripts/probar-escaner-secretos.mjs",
     "audit:aislamiento": "node scripts/auditar-aislamiento.mjs",
     "verify:upgrade": "node scripts/verificar-actualizacion.mjs",
+    "staging:inventario": "node scripts/staging/inventario-migraciones.mjs",
+    "staging:guardia": "node scripts/staging/probar-guardia.mjs",
     "test:all": "npm run check && npm run db:test && npm run test:e2e && npm run verify:seed && npm run verify:security",
     "verify:install": "node scripts/verificar-instalacion.mjs",
     "verify:release": "node scripts/verificar-publicacion.mjs",
