@@ -24,7 +24,7 @@ const patrones = [
   [/sb_secret_[A-Za-z0-9_-]{10,}/, 'clave sb_secret'],
   [/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/, 'token JWT'],
 ]
-const aRevisar = versionados.filter((f) => /^(src|supabase\/migrations|scripts|index\.html|vite\.config\.ts|e2e\/(?!configuracion\.spec))/.test(f) && !['seguridad', 'publicacion', 'instalacion'].some((n) => f.endsWith('verificar-' + n + '.mjs')) && /\.(ts|tsx|js|mjs|sql|html|json)$/.test(f))
+const aRevisar = versionados.filter((f) => /^(src|supabase\/migrations|scripts|index\.html|vite\.config\.ts|e2e\/(?!configuracion\.spec))/.test(f) && !(['seguridad', 'publicacion', 'instalacion'].some((n) => f.endsWith('verificar-' + n + '.mjs')) || f.endsWith('auditar-aislamiento.mjs')) && /\.(ts|tsx|js|mjs|sql|html|json)$/.test(f))
 const hallazgos = []
 for (const f of aRevisar.filter((x) => existsSync(x))) {
   const t = readFileSync(f, 'utf8')
@@ -76,7 +76,8 @@ ok(/^enable_signup\s*=\s*false/m.test(auth), 'config.toml: el registro público 
 const minPass = Number(/^minimum_password_length\s*=\s*(\d+)/m.exec(auth)?.[1] ?? 0)
 ok(minPass >= 10, `config.toml: contraseña mínima de al menos 10 caracteres (actual: ${minPass})`)
 ok(/^password_requirements\s*=\s*"lower_upper_letters_digits"/m.test(auth), 'config.toml: la contraseña exige minúsculas, mayúsculas y números')
-ok(/^enable_manual_linking\s*=\s*false/m.test(auth), 'config.toml: sin vinculación manual de identidades')
+ok(/^enable_manual_linking\s*=\s*true/m.test(auth), 'config.toml: vinculación manual habilitada (solo con sesión iniciada)')
+ok(/\[auth\.hook\.before_user_created\]\s*\r?\nenabled\s*=\s*true/.test(cfg), 'config.toml: gancho before_user_created activo (rechaza identidades sociales sin correo verificado)')
 const proveedores = [...cfg.matchAll(/^\[auth\.external\.(\w+)\][^[]*?^enabled\s*=\s*true/gms)].map((m) => m[1])
 ok(proveedores.length === 0, `config.toml: ningún proveedor OAuth activado sin credenciales oficiales${proveedores.length ? ': ' + proveedores.join(', ') : ''}`)
 

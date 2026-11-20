@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn'
 import { esErrorDeRed, mensajeDeError } from '@/lib/errors'
 import { errorImporte, formatFecha, formatSoles, parseImporte, toIso } from '@/lib/format'
 import { tipoRealDeArchivo } from '@/lib/tipoArchivo'
+import { validarSubida } from '@/lib/validarSubida'
 import { supabase } from '@/lib/supabase'
 import type { Gasto, Plantilla } from '@/lib/tipos'
 import { useDebounced } from '@/lib/useDebounced'
@@ -146,6 +147,7 @@ export function GastoForm({ modo, gasto, plantilla, mes, orden, inicial, onClose
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const subidoRef = useRef<string | null>(null)
+  const validadoRef = useRef(false)
   const formId = useId()
   const idErrorImporte = useId()
 
@@ -279,6 +281,11 @@ export function GastoForm({ modo, gasto, plantilla, mes, orden, inicial, onClose
           if (error) throw error
           subidoRef.current = ruta
         }
+        // El servidor examina el contenido real; si lo rechaza, ya lo eliminó de Storage.
+        if (!validadoRef.current) {
+          await validarSubida('comprobantes', subidoRef.current)
+          validadoRef.current = true
+        }
         receipt = subidoRef.current
       }
       const payload: PayloadGasto = {
@@ -302,6 +309,7 @@ export function GastoForm({ modo, gasto, plantilla, mes, orden, inicial, onClose
           ? await mut.actualizar.mutateAsync({ id: gasto!.id, payload })
           : await mut.crear.mutateAsync({ payload: { ...payload, id: expenseId }, clave })
       subidoRef.current = null
+      validadoRef.current = false
       // Solo tras guardar con éxito se elimina el comprobante reemplazado o quitado (nunca antes).
       if (anterior && anterior !== receipt) await borrarArchivo(anterior, 'reemplazo')
       toast.success(modo === 'editar' ? 'Gasto actualizado.' : 'Gasto guardado.')
@@ -318,6 +326,7 @@ export function GastoForm({ modo, gasto, plantilla, mes, orden, inicial, onClose
         if (subidoRef.current) {
           await borrarArchivo(subidoRef.current)
           subidoRef.current = null
+          validadoRef.current = false
         }
         setErrorEnvio(mensajeDeError(e, 'No se pudo guardar el gasto. Revisa los datos e inténtalo de nuevo.'))
       }

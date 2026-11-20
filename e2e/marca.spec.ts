@@ -59,35 +59,6 @@ test.describe('Acceso: identidad y rediseño', () => {
     await expect(page.getByRole('alert')).toContainText('No se pudo conectar con el servidor.')
   })
 
-  test('Google y Facebook son solo visuales: deshabilitados, sin etiqueta «Próximamente», sin peticiones ni navegación ni sesión', async ({ page }) => {
-    const peticiones: string[] = []
-    page.on('request', (r) => { if (/\/auth\/v1\//.test(r.url()) || /google|facebook|accounts\./.test(new URL(r.url()).hostname)) peticiones.push(r.url()) })
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/acceso')
-    const g = page.getByRole('button', { name: 'Continuar con Google (no disponible por ahora)' })
-    const f = page.getByRole('button', { name: 'Continuar con Facebook (no disponible por ahora)' })
-    await expect(g).toBeDisabled()
-    await expect(f).toBeDisabled()
-    await expect(page.getByText('o continúa con')).toBeVisible()
-    await expect(page.getByText(/pr[óo]ximamente/i)).toHaveCount(0)
-    expect(await page.content()).not.toMatch(/pr[óo]ximamente/i) // ni en etiquetas, ni en atributos, ni en tooltips
-    await g.click({ force: true })
-    await f.click({ force: true })
-    await expect(page).toHaveURL(/\/acceso$/)
-    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /auth-token/.test(k)))).toEqual([])
-    expect(peticiones.filter((u) => !/fonts\./.test(u))).toEqual([])
-    // Alineación en escritorio: misma fila, mismo ancho y misma altura; logotipos cuadrados de 20 px
-    const [a, b] = [await caja(g), await caja(f)]
-    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1)
-    expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1)
-    expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1)
-    for (const btn of [g, f]) {
-      const l = await caja(btn.locator('svg'))
-      expect(Math.abs(l.width - l.height)).toBeLessThanOrEqual(0.5)
-      expect(Math.round(l.width)).toBe(22)
-    }
-  })
-
   test('los botones sociales no compiten con «Iniciar sesión»: van debajo y el principal es el único relleno', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/acceso')
@@ -174,7 +145,7 @@ test.describe('Acceso: identidad y rediseño', () => {
     expect(imagen).toMatch(/linear-gradient/)
     const social = await page.getByRole('button', { name: /Google/ }).evaluate((b) => getComputedStyle(b).backgroundImage)
     expect(social).toBe('none')
-    await expect(page.getByRole('button', { name: /Google/ })).toHaveCSS('cursor', 'not-allowed')
+    await expect(page.getByRole('button', { name: /Google/ })).toBeEnabled() // habilitado en las pruebas (VITE_OAUTH_PROVIDERS); sin variable no se muestra
   })
 
   for (const [w, h] of [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 812], [320, 640], [844, 390]] as const) {

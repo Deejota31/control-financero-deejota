@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [session, setSession] = useState<Session | null>(null)
   const explicitSignOut = useRef(false)
+  const sesionActiva = useRef(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -38,11 +39,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (!active) return
       if (event === 'SIGNED_OUT') {
+        sesionActiva.current = false
         setSession(null)
         setStatus(explicitSignOut.current ? 'unauthenticated' : 'expired')
         explicitSignOut.current = false
         return
       }
+      // Una respuesta tardía de «actualizar usuario» o de renovación de token llega después de cerrar sesión: no debe revivir una sesión ya cerrada.
+      if ((event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') && !sesionActiva.current) return
+      sesionActiva.current = Boolean(next)
       setSession(next)
       if (next) setStatus('authenticated')
     })
@@ -55,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('error')
           return
         }
+        sesionActiva.current = Boolean(current)
         setSession(current)
         setStatus((prev) => (prev === 'expired' ? prev : current ? 'authenticated' : 'unauthenticated'))
       })

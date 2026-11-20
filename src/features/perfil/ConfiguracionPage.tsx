@@ -1,9 +1,9 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, CheckCircle2, Download, History, Home, LogOut, Moon, ShieldCheck, Sun, User, type LucideIcon } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, History, Home, LockKeyhole, LogOut, Moon, ShieldCheck, Sun, User, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +12,10 @@ import { Field, Input } from '@/components/ui/Field'
 import { cn } from '@/lib/cn'
 import { formatFecha, toIso } from '@/lib/format'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { PasswordForm } from '@/features/auth/PasswordForm'
+import { MetodosAcceso } from '@/features/auth/MetodosAcceso'
+import { AvatarPerfil } from '@/features/onboarding/AvatarPerfil'
+import { useEstadoTour } from '@/features/onboarding/useOnboarding'
+import { PanelPrivacidad } from '@/features/privacidad/PanelPrivacidad'
 import { useTema } from '@/features/tema/ThemeProvider'
 import { ActividadReciente } from './Actividad'
 import { DatosHogar } from './DatosHogar'
@@ -27,6 +30,7 @@ const SECCIONES: { id: string; titulo: string; icono: LucideIcon }[] = [
   { id: 'hogar', titulo: 'Hogar', icono: Home },
   { id: 'exportar', titulo: 'Exportar datos', icono: Download },
   { id: 'cuenta', titulo: 'Cuenta y seguridad', icono: ShieldCheck },
+  { id: 'privacidad', titulo: 'Privacidad', icono: LockKeyhole },
   { id: 'actividad', titulo: 'Actividad reciente', icono: History },
 ]
 
@@ -89,6 +93,7 @@ function PerfilForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <AvatarPerfil nombre={perfil.data.display_name ?? ''} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Field label="Nombre" error={errors.display_name?.message}>{(p) => <Input {...p} autoComplete="name" {...register('display_name')} />}</Field>
         <Field label="Zona horaria" error={errors.timezone?.message}>
@@ -147,6 +152,17 @@ function PerfilForm() {
   )
 }
 
+function RepetirTour() {
+  const tour = useEstadoTour()
+  const navigate = useNavigate()
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted">Vuelve a ver la guía de las zonas principales del Dashboard.</p>
+      <Button variant="secondary" className="w-fit" loading={tour.isPending} onClick={() => tour.mutate('pending', { onSuccess: () => navigate('/'), onError: () => toast.error('No se pudo iniciar el recorrido.') })}>Ver el recorrido de nuevo</Button>
+    </div>
+  )
+}
+
 export function ConfiguracionPage() {
   const { user, signOut } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -154,7 +170,7 @@ export function ConfiguracionPage() {
 
   return (
     <Tabs.Root value={actual} onValueChange={(v) => setParams({ seccion: v }, { replace: true })} orientation="vertical" className="flex w-full min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[16.25rem_minmax(0,1fr)] lg:items-start">
-      <Tabs.List aria-label="Secciones de configuración" className="grid shrink-0 grid-cols-3 gap-1 sm:grid-cols-5 lg:sticky lg:top-4 lg:flex lg:flex-col">
+      <Tabs.List aria-label="Secciones de configuración" className="grid shrink-0 grid-cols-3 gap-1 sm:grid-cols-6 lg:sticky lg:top-4 lg:flex lg:flex-col">
         {SECCIONES.map(({ id, titulo, icono: Icono }) => (
           <Tabs.Trigger key={id} value={id} className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-transparent px-1.5 py-2 text-center data-[state=active]:border-pri lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-left data-[state=active]:bg-pri-soft data-[state=inactive]:hover:bg-surface-2">
             <Icono className="size-5 shrink-0 text-pri" aria-hidden="true" />
@@ -171,12 +187,14 @@ export function ConfiguracionPage() {
           <Panel titulo="Cuenta y seguridad">
             <dl className="grid gap-1 text-sm"><dt className="text-muted">Correo de acceso</dt><dd className="break-all font-medium">{user?.email}</dd></dl>
             <div className="flex flex-col gap-3 border-t border-line pt-4">
-              <h3 className="font-display text-base font-bold">Cambiar contraseña</h3>
-              <PasswordForm submitLabel="Cambiar contraseña" onDone={() => toast.success('Contraseña actualizada.')} />
+              <h3 className="font-display text-base font-bold">Métodos de acceso</h3>
+              <MetodosAcceso />
             </div>
+            <div className="flex flex-col gap-2 border-t border-line pt-4"><h3 className="font-display text-base font-bold">Recorrido por el Dashboard</h3><RepetirTour /></div>
             <div className="border-t border-line pt-4"><Button variant="secondary" onClick={() => signOut()}><LogOut className="size-4" aria-hidden="true" /> Cerrar sesión</Button></div>
           </Panel>
         </Tabs.Content>
+        <Tabs.Content value="privacidad" className="focus-visible:outline-none"><Panel titulo="Privacidad"><PanelPrivacidad /></Panel></Tabs.Content>
         <Tabs.Content value="actividad" className="focus-visible:outline-none"><Panel titulo="Actividad reciente"><ActividadReciente /></Panel></Tabs.Content>
       </div>
     </Tabs.Root>

@@ -14,10 +14,15 @@ import { ThemeSwitch } from '@/features/tema/ThemeSwitch'
 import { procesarLimpieza } from '@/features/gastos/comprobantes'
 import { RegistroGastoProvider, useRegistroGasto } from '@/features/gastos/RegistroGasto'
 import { InvitacionPlanificacion } from '@/features/planificacion/InvitacionPlanificacion'
+import { TourDashboard } from '@/features/tour/TourDashboard'
 import { AvisoConexion } from '@/features/pwa/AvisoConexion'
 import { AvisoInstalacion } from '@/features/pwa/AvisoInstalacion'
 import { useActualizacionApp } from '@/features/pwa/useActualizacionApp'
 import { PlanificacionProvider } from '@/features/planificacion/PlanificacionProvider'
+import { usePlanificacionUI } from '@/features/planificacion/contexto'
+import { mesDeFecha } from '@/domain/periodo'
+import { fromIso } from '@/lib/format'
+import { useHoy } from '@/features/fondos/useHoy'
 import { BarraLateral } from './BarraLateral'
 import { MODULOS, type Modulo } from './modulos'
 import { useBarraLateral } from './useBarraLateral'
@@ -39,7 +44,9 @@ function Estructura() {
   const perfil = usePerfil()
   const hogar = useHogar()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  const { abrirAsistente } = usePlanificacionUI()
+  const hoy = useHoy()
   const [saliendo, setSaliendo] = useState(false)
   const { compacta, alternar } = useBarraLateral()
   const tecladoAbierto = useTecladoVirtual()
@@ -49,6 +56,14 @@ function Estructura() {
   useEffect(() => {
     if (temaPerfil === 'claro' || temaPerfil === 'oscuro') setTema(temaPerfil)
   }, [temaPerfil, setTema])
+
+  // Al terminar el onboarding con «Planificar este mes» se abre el asistente una sola vez (el estado de navegación se limpia).
+  const planificar = (state as { planificar?: boolean } | null)?.planificar === true
+  useEffect(() => {
+    if (!planificar) return
+    abrirAsistente(mesDeFecha(fromIso(hoy)))
+    navigate(pathname, { replace: true, state: null })
+  }, [planificar, abrirAsistente, hoy, navigate, pathname])
 
   // Reintenta borrar comprobantes huérfanos pendientes (el servidor descarta los que estén asociados a un gasto).
   useEffect(() => {
@@ -76,7 +91,7 @@ function Estructura() {
         Saltar al contenido
       </a>
 
-      <BarraLateral compacta={compacta} onAlternar={alternar} nombre={nombre} correo={user?.email} />
+      <BarraLateral compacta={compacta} onAlternar={alternar} nombre={nombre} correo={user?.email} avatarRuta={perfil.data?.avatar_path} />
 
       <div className="flex min-w-0 flex-col">
         <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4 lg:px-8">
@@ -108,6 +123,7 @@ function Estructura() {
       </div>
 
       <AvisoConexion />
+      <TourDashboard />
       {/* Barra inferior: un enlace por módulo; el botón «+» queda fuera de la cuadrícula. */}
       <nav aria-label="Módulos" className={cn('fixed inset-x-0 bottom-0 z-20 h-[calc(var(--alto-barra)+env(safe-area-inset-bottom,0px))] border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.18)] lg:hidden', tecladoAbierto && 'hidden')}>
         <div className="grid h-full" style={{ gridTemplateColumns: `repeat(${MODULOS.length}, minmax(0, 1fr))` }}>{MODULOS.map((m) => <EnlaceInferior key={m.path} modulo={m} />)}</div>

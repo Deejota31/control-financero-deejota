@@ -3,55 +3,35 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AccesoSocial } from './AccesoSocial'
 
-describe('AccesoSocial (solo visual)', () => {
-  it('muestra Google y Facebook deshabilitados (sin etiquetas «Próximamente») y el separador «o continúa con»', () => {
-    render(<AccesoSocial />)
-    expect(screen.getByText('o continúa con')).toBeInTheDocument()
-    const google = screen.getByRole('button', { name: 'Continuar con Google (no disponible por ahora)' })
-    const facebook = screen.getByRole('button', { name: 'Continuar con Facebook (no disponible por ahora)' })
-    expect(google).toBeDisabled()
-    expect(facebook).toBeDisabled()
-    expect(document.body.textContent).not.toMatch(/pr[óo]ximamente/i)
-    expect(screen.getByText('Google')).toBeInTheDocument()
-    expect(screen.getByText('Facebook')).toBeInTheDocument()
-    // Tooltip discreto en el contenedor (un botón deshabilitado no recibe el puntero)
-    expect(google.parentElement).toHaveAttribute('title', 'Aún no disponible')
+describe('AccesoSocial', () => {
+  it('sin proveedores habilitados no muestra nada (no hay botones sin función)', () => {
+    const { container } = render(<AccesoSocial disponibles={new Set()} alElegir={vi.fn()} />)
+    expect(container).toBeEmptyDOMElement()
   })
 
-  it('no ejecuta ninguna acción ni navega al pulsarlos', async () => {
+  it('muestra solo los proveedores habilitados y responde al pulsarlos', async () => {
     const alElegir = vi.fn()
-    const antes = window.location.href
-    // Aunque se pase un manejador, sin proveedores habilitados no se llama.
-    render(<AccesoSocial alElegir={alElegir} />)
-    await userEvent.click(screen.getByRole('button', { name: /Google/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Facebook/ }))
-    expect(alElegir).not.toHaveBeenCalled()
-    expect(window.location.href).toBe(antes)
+    render(<AccesoSocial disponibles={new Set(['google'])} alElegir={alElegir} />)
+    expect(screen.getByText('o continúa con')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Facebook/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }))
+    expect(alElegir).toHaveBeenCalledWith('google')
   })
 
-  it('los logotipos son decorativos y mantienen proporción 1:1 (misma caja)', () => {
-    const { container } = render(<AccesoSocial />)
-    const logos = container.querySelectorAll('button svg')
-    expect(logos).toHaveLength(2)
-    for (const l of logos) {
+  it('con Google y Facebook comparten fila y altura, y se apilan solo si no caben', () => {
+    const { container } = render(<AccesoSocial disponibles={new Set(['google', 'facebook'])} alElegir={vi.fn()} />)
+    const rejilla = container.querySelector('.grid') as HTMLElement
+    expect(rejilla.className).toContain('@min-[17rem]:grid-cols-2')
+    for (const b of container.querySelectorAll('button')) expect(b.className).toContain('h-[3.25rem]')
+    for (const l of container.querySelectorAll('button svg')) {
       expect(l).toHaveAttribute('aria-hidden', 'true')
       expect(l.getAttribute('class')).toContain('size-[1.4rem]')
     }
   })
 
-  it('preparado para el futuro: un proveedor habilitado con manejador deja de estar deshabilitado y responde', async () => {
-    const alElegir = vi.fn()
-    render(<AccesoSocial disponibles={new Set(['google'])} alElegir={alElegir} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }))
-    expect(alElegir).toHaveBeenCalledWith('google')
-    expect(screen.getByRole('button', { name: 'Continuar con Facebook (no disponible por ahora)' })).toBeDisabled()
-  })
-
-  it('los dos botones comparten fila y tamaño (misma altura) y se apilan solo si no caben', () => {
-    const { container } = render(<AccesoSocial />)
-    const rejilla = container.querySelector('.grid') as HTMLElement
-    expect(rejilla.className).toContain('@min-[17rem]:grid-cols-2')
-    expect(rejilla.className).toContain('grid-cols-1')
-    for (const b of container.querySelectorAll('button')) expect(b.className).toContain('h-[3.25rem]')
+  it('mientras redirige, deshabilita los botones y lo comunica', () => {
+    render(<AccesoSocial disponibles={new Set(['google', 'facebook'])} alElegir={vi.fn()} ocupado="google" />)
+    expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeDisabled()
+    expect(screen.getByText('Redirigiendo…')).toBeInTheDocument()
   })
 })

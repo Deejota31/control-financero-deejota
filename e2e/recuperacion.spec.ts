@@ -45,7 +45,9 @@ test.describe('restablecimiento de contraseña (Mailpit local)', () => {
     await page.getByRole('tab', { name: /^Cuenta y seguridad/ }).click()
     await page.getByLabel('Contraseña nueva').fill(password!)
     await page.getByLabel('Repite la contraseña').fill(password!)
+    const actualizado = page.waitForResponse((r) => r.url().includes('/auth/v1/user') && r.request().method() === 'PUT')
     await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+    await actualizado
     await expect(page.getByText('Contraseña actualizada.')).toBeVisible()
 
     await page.getByRole('button', { name: 'Cerrar sesión' }).first().click()

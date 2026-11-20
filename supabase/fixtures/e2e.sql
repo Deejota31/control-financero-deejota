@@ -64,7 +64,7 @@ begin
   select household_id into hid from public.profiles where user_id = p_uid;
   perform public.bootstrap_catalog(hid);
 
-  update public.profiles set display_name = p_nombre where user_id = p_uid;
+  update public.profiles set display_name = p_nombre, onboarding_status = 'completed', onboarding_step = 10, onboarding_completed_at = now(), tour_status = 'skipped' where user_id = p_uid;
   update public.households set name = 'Hogar demo', is_demo = true where created_by = p_uid;
   select household_id into hid from public.profiles where user_id = p_uid;
 

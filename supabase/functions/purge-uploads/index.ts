@@ -1,0 +1,30 @@
+// Mantenimiento de subidas abandonadas. SOLO con la clave de servicio (no la usa ninguna persona ni el navegador): se invoca desde un trabajo
+// programado (Supabase Cron / pg_net) o a mano. 1) Elimina de Storage los archivos subidos que nunca se validaron tras N horas;
+// 2) libera las reservas de ruta de esas subidas cuando el objeto ya no existe tras N días. Nunca toca validados, históricos ni rechazados.
+const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return reply({ error: 'Método no permitido.' }, 405)
+  const url = Deno.env.get('SUPABASE_URL')!, secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  const enviado = (req.headers.get('authorization') ?? '').replace(/^Bearer /, '')
+  // Comparación de longitud constante (sin cortocircuito) con la clave de servicio.
+  let diff = enviado.length ^ secret.length
+  for (let i = 0; i < secret.length; i++) diff |= (enviado.charCodeAt(i) || 0) ^ secret.charCodeAt(i)
+  if (diff !== 0) return reply({ error: 'No permitido.' }, 403)
+  try {
+    const { horas = 24, dias = 7 } = await req.json().catch(() => ({}))
+    const h = { apikey: secret, authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }
+    const lista = await fetch(`${url}/rest/v1/rpc/listar_subidas_abandonadas`, { method: 'POST', headers: h, body: JSON.stringify({ p_horas: Number(horas) }), signal: AbortSignal.timeout(15000) })
+    if (!lista.ok) return reply({ error: 'No se pudo listar.' }, 500)
+    let eliminadas = 0
+    for (const o of (await lista.json()) as { bucket: string; path: string }[]) {
+      const d = await fetch(`${url}/storage/v1/object/${o.bucket}/${o.path.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE', headers: { apikey: secret, authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(10000) })
+      if (d.ok) eliminadas++
+    }
+    const lib = await fetch(`${url}/rest/v1/rpc/liberar_reservas_huerfanas`, { method: 'POST', headers: h, body: JSON.stringify({ p_dias: Number(dias) }), signal: AbortSignal.timeout(15000) })
+    return reply({ ok: true, eliminadas, reservas_liberadas: lib.ok ? await lib.json() : null })
+  } catch {
+    return reply({ error: 'No se pudo completar el mantenimiento.' }, 500)
+  }
+})

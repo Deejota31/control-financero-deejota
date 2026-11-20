@@ -31,3 +31,12 @@ El SMTP integrado de Supabase está limitado y no es apto para producción. Requ
 ## 5. Variables de entorno (revisión)
 - Front (`VITE_*`): solo URL y clave *publishable/anon* de Supabase y `VITE_APP_ENV`; `src/lib/env.ts` impide mezclar local/producción y `verify:security` comprueba que el build no incrusta URLs locales ni claves privilegiadas.
 - Nunca en el front ni en el repo: `service_role`/`sb_secret`, secretos OAuth, credenciales SMTP, claves VAPID privadas (Gate 6).
+
+## 6. Pasos añadidos por el Gate 2 (nada aplicado en producción)
+1. **Migraciones a aplicar en producción, en orden y solo con tu autorización:** `20261120000001_endurecimiento_permisos`, `20261120000002_validacion_archivos`, `20261120000003_identidad_onboarding`. Las dos últimas añaden columnas y tablas (aditivas) y marcan las cuentas existentes con el onboarding **completado**; no tocan datos financieros. Antes de aplicar `…03`, comprobar en el proyecto remoto que se puede crear un disparador sobre `auth.identities` (en caso contrario, comentar ese bloque y depender solo del gancho).
+2. **Edge Function `validate-upload`:** desplegarla en el proyecto (`supabase functions deploy validate-upload --project-ref <ref>`) **antes** de aplicar la migración `…02` o inmediatamente después; sin ella no se podrá adjuntar ningún comprobante nuevo ni asignar fotos (los comprobantes ya adjuntos siguen visibles).
+3. **Auth → Hooks → *Before user created*:** activar con la función `public.hook_before_user_created`.
+4. **Auth → Sign In / Providers:** habilitar *Manual linking*; mantener *Allow new users to sign up* desactivado.
+5. **Variable de entorno de Netlify `VITE_OAUTH_PROVIDERS`** (`google`, `facebook` o ambas): solo cuando el proveedor correspondiente esté configurado y probado en el entorno de pruebas. Vacía = sin botones.
+6. **Storage:** el bucket `avatares` se crea en la migración `…03` (privado, 2 MiB, JPG/PNG/WebP).
+7. Mantener la CSP (`img-src` ya permite `https://*.supabase.co` para las fotos firmadas).

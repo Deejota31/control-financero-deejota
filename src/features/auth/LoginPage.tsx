@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight, Lock, Mail } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
@@ -11,6 +11,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput'
 import { rutaInterna } from './rutaInterna'
 import { env } from '@/lib/supabase'
 import { AccesoSocial } from './AccesoSocial'
+import { iniciarOAuth, proveedoresHabilitados, type IdProveedor } from './oauth'
 import { useAuth } from './AuthProvider'
 import { AuthShell } from './AuthShell'
 import { loginSchema, type LoginValues } from './schemas'
@@ -28,6 +29,8 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
 
+  const proveedores = useMemo(() => proveedoresHabilitados(), [])
+  const [ocupado, setOcupado] = useState<IdProveedor | null>(null)
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setFormError(null)
     const { error, kind } = await signIn(email, password)
@@ -71,8 +74,16 @@ export function LoginPage() {
           {isSubmitting ? 'Iniciando sesión…' : <>Iniciar sesión <ArrowRight className="size-4" aria-hidden="true" /></>}
         </Button>
       </form>
-      {/* Solo visual por ahora: sin OAuth, SDK ni redirecciones (ver AccesoSocial). */}
-      <AccesoSocial />
+      <AccesoSocial
+        disponibles={proveedores}
+        ocupado={ocupado}
+        alElegir={async (id) => {
+          setOcupado(id)
+          setFormError(null)
+          const { error } = await iniciarOAuth(id)
+          if (error) { setOcupado(null); setFormError({ message: error, kind: 'other' }) }
+        }}
+      />
     </AuthShell>
   )
 }

@@ -759,6 +759,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"legal_documents": {
+                  Row: {
+                    "created_at": string,"doc_type": string,"published_at": string | null,"sha256": string,"title": string,"url": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"doc_type": string,"published_at"?: string | null,"sha256": string,"title": string,"url": string,"version": string
+                  }
+                  Update: {
+                    "created_at"?: string,"doc_type"?: string,"published_at"?: string | null,"sha256"?: string,"title"?: string,"url"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"medios_pago": {
                   Row: {
                     "color_hex": string | null,"color_token": string,"created_at": string,"household_id": string,"icon_key": string,"id": string,"is_active": boolean,"name": string,"sort_order": number,"updated_at": string
@@ -845,14 +859,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"date_format": string,"display_currency": string,"display_name": string | null,"household_id": string | null,"planning_reminders": boolean,"theme": string,"timezone": string,"updated_at": string,"user_id": string
+                    "avatar_path": string | null,"created_at": string,"date_format": string,"display_currency": string,"display_name": string | null,"household_id": string | null,"onboarding_completed_at": string | null,"onboarding_status": string,"onboarding_step": number,"password_set": boolean,"planning_reminders": boolean,"theme": string,"timezone": string,"tour_status": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"date_format"?: string,"display_currency"?: string,"display_name"?: string | null,"household_id"?: string | null,"planning_reminders"?: boolean,"theme"?: string,"timezone"?: string,"updated_at"?: string,"user_id": string
+                    "avatar_path"?: string | null,"created_at"?: string,"date_format"?: string,"display_currency"?: string,"display_name"?: string | null,"household_id"?: string | null,"onboarding_completed_at"?: string | null,"onboarding_status"?: string,"onboarding_step"?: number,"password_set"?: boolean,"planning_reminders"?: boolean,"theme"?: string,"timezone"?: string,"tour_status"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"date_format"?: string,"display_currency"?: string,"display_name"?: string | null,"household_id"?: string | null,"planning_reminders"?: boolean,"theme"?: string,"timezone"?: string,"updated_at"?: string,"user_id"?: string
+                    "avatar_path"?: string | null,"created_at"?: string,"date_format"?: string,"display_currency"?: string,"display_name"?: string | null,"household_id"?: string | null,"onboarding_completed_at"?: string | null,"onboarding_status"?: string,"onboarding_step"?: number,"password_set"?: boolean,"planning_reminders"?: boolean,"theme"?: string,"timezone"?: string,"tour_status"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -973,6 +987,46 @@ isOneToOne: false
       referencedColumns: ["id","household_id"]
     }
                   ]
+                },"user_consents": {
+                  Row: {
+                    "created_at": string,"doc_type": string | null,"doc_version": string | null,"granted": boolean,"id": string,"purpose": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"doc_type"?: string | null,"doc_version"?: string | null,"granted": boolean,"id"?: string,"purpose": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"doc_type"?: string | null,"doc_version"?: string | null,"granted"?: boolean,"id"?: string,"purpose"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_consents_doc_type_doc_version_fkey"
+      columns: ["doc_type","doc_version"]
+isOneToOne: false
+      referencedRelation: "legal_documents"
+      referencedColumns: ["doc_type","version"]
+    }
+                  ]
+                },"validated_uploads": {
+                  Row: {
+                    "bucket": string,"household_id": string | null,"mime": string,"path": string,"sha256": string,"size_bytes": number,"user_id": string,"validated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bucket": string,"household_id"?: string | null,"mime": string,"path": string,"sha256": string,"size_bytes": number,"user_id": string,"validated_at"?: string
+                  }
+                  Update: {
+                    "bucket"?: string,"household_id"?: string | null,"mime"?: string,"path"?: string,"sha256"?: string,"size_bytes"?: number,"user_id"?: string,"validated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "validated_uploads_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1077,6 +1131,9 @@ isOneToOne: false
 "completar_limpieza":
 { Args: { "p_ids": (string)[] }; Returns: number
                            },
+"comprobante_disponible":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
 "copy_funds":
 { Args: { "p_items": Json,"p_source": string,"p_target": string }; Returns: Json
                            },
@@ -1134,6 +1191,9 @@ isOneToOne: false
 "fallo_limpieza":
 { Args: { "p_error": string,"p_ids": (string)[] }; Returns: undefined
                            },
+"finish_onboarding":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "firma_cobertura_descripcion":
 { Args: { "p_general": boolean,"p_payment": Json,"p_scope": Json }; Returns: Json
                            },
@@ -1151,6 +1211,9 @@ isOneToOne: false
                            },
 "grupo_descripcion_inicial":
 { Args: { "categoria": string,"subcategoria": string }; Returns: string
+                           },
+"hook_before_user_created":
+{ Args: { "event": Json }; Returns: Json
                            },
 "is_household_member":
 { Args: { "hid": string }; Returns: boolean
@@ -1171,6 +1234,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "id": string,"path": string
             }[]
+                           },
+"mark_password_set":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "normalizar_descripcion":
 { Args: { "texto": string }; Returns: string
@@ -1203,6 +1269,9 @@ isOneToOne: false
 "recalc_period":
 { Args: { "p_period": string }; Returns: undefined
                            },
+"record_consent":
+{ Args: { "p_doc_type"?: string,"p_doc_version"?: string,"p_granted": boolean,"p_purpose": string }; Returns: string
+                           },
 "registrar_limpieza":
 { Args: { "p_demora_min"?: number,"p_paths": (string)[],"p_reason": string }; Returns: number
                            },
@@ -1227,14 +1296,23 @@ isOneToOne: false
 "save_fund_template":
 { Args: { "p": Json }; Returns: string
                            },
+"save_onboarding":
+{ Args: { "p": Json }; Returns: Json
+                           },
 "save_period_plan":
 { Args: { "p_month": string,"p_patch": Json }; Returns: Json
+                           },
+"set_avatar":
+{ Args: { "p_path": string }; Returns: string
                            },
 "set_expenses_status":
 { Args: { "p_annul": boolean,"p_ids": (string)[] }; Returns: Json
                            },
 "set_fund_period_budget":
 { Args: { "p_amount": number,"p_dry_run"?: boolean,"p_fund": string,"p_period": string }; Returns: Json
+                           },
+"set_tour_status":
+{ Args: { "p_status": string }; Returns: undefined
                            },
 "storage_household":
 { Args: { "p_name": string }; Returns: string

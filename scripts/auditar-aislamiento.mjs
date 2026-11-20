@@ -3,6 +3,8 @@
 // (huella md5 por tabla antes y después). Al terminar borra a ambos usuarios y sus archivos. Nunca toca el usuario ni los datos del propietario.
 // Uso: node scripts/auditar-aislamiento.mjs   (requiere `supabase start`)  ·  Resultado: qa/aislamiento-gate1.json
 import { execFileSync } from 'node:child_process'
+import { SNAPSHOT_HISTORICO, pruebasBypass } from './lib/m01-bypass.mjs'
+import { pruebasReservasIntegridad } from './lib/m01-reservas.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const CONTENEDOR = process.env.SUPABASE_DB_CONTAINER ?? 'supabase_db_control-financero-deejota'
@@ -17,7 +19,7 @@ const sql = (consulta) => execFileSync('docker', ['exec', CONTENEDOR, 'psql', '-
 const api = async (ruta, { metodo = 'GET', token, cuerpo, cabeceras = {}, crudo } = {}) => {
   const r = await fetch(`${BASE}${ruta}`, {
     method: metodo,
-    headers: { apikey: ANON, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(crudo ? {} : { 'Content-Type': 'application/json' }), ...cabeceras },
+    headers: { apikey: ANON, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(crudo !== undefined ? {} : { 'Content-Type': 'application/json' }), ...cabeceras },
     body: crudo ?? (cuerpo === undefined ? undefined : JSON.stringify(cuerpo)),
   })
   const texto = await r.text()
@@ -75,6 +77,9 @@ try {
   const rutaA = `${hidA}/${crypto.randomUUID()}.pdf`
   const subida = await api(`/storage/v1/object/comprobantes/${rutaA}`, { metodo: 'POST', token: A.token, crudo: pdf, cabeceras: { 'Content-Type': 'application/pdf' } })
   rutasSubidas.push(rutaA)
+  // Comprobante "anterior a la validación": adjunto a un gasto por una carga administrativa (el disparador no la bloquea).
+  sql(`update public.expenses set receipt_path='${rutaA}' where id='${idGastoA}'`)
+  sql(SNAPSHOT_HISTORICO(rutaA))
   comprobar('P02', 'A sube su comprobante a la carpeta de su hogar', subida.estado === 200, `${subida.estado} ${subida.texto.slice(0, 100)}`)
   await rpc(A, 'registrar_limpieza', { p_paths: [`${hidA}/${crypto.randomUUID()}.pdf`], p_reason: 'aislamiento', p_demora_min: 10 })
   const idTareaA = sql(`select id from public.storage_cleanup_tasks where household_id='${hidA}' limit 1`)
@@ -84,7 +89,7 @@ try {
   const columnas = Object.fromEntries(tablas.map((t) => [t, sql(`select string_agg(column_name, ',') from information_schema.columns where table_schema='public' and table_name='${t}'`).split(',')]))
   const filtroA = (t) => (t === 'households' ? `id='${hidA}'` : t === 'profiles' ? `user_id='${A.id}'` : columnas[t].includes('household_id') ? `household_id='${hidA}'` : null)
   const huella = () => Object.fromEntries(tablas.filter(filtroA).map((t) => [t, sql(`select count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '-') from public.${t} x where ${filtroA(t)}`)]))
-  const antes = huella()
+  let antes = huella()
   const conDatos = Object.entries(antes).filter(([, h]) => !h.startsWith('0:')).map(([t]) => t)
   comprobar('P03', `A tiene datos en ${conDatos.length} tablas (la prueba no es vacía)`, conDatos.length >= 12, conDatos.join(','))
 
@@ -177,7 +182,7 @@ try {
   comprobar('T7-subida-ajena', 'B no sube archivos a la carpeta de A', sube.estado >= 400, `${sube.estado}`)
   const sobre = await api(`/storage/v1/object/comprobantes/${rutaA}`, { metodo: 'PUT', token: B.token, crudo: Buffer.from('%PDF-1.4 HACK'), cabeceras: { 'Content-Type': 'application/pdf' } })
   comprobar('T7-sobrescribir', 'B no sobrescribe el comprobante de A', sobre.estado >= 400, `${sobre.estado}`)
-  await api(`/storage/v1/object/comprobantes/${rutaA}`, { metodo: 'DELETE', token: B.token })
+  await api(`/storage/v1/object/comprobantes/${rutaA}`, { metodo: 'DELETE', token: B.token, crudo: '' })
   comprobar('T7-borrar', 'B no borra el comprobante de A (el objeto sigue existiendo)', objetoExiste(rutaA))
   const trav = await api(`/storage/v1/object/comprobantes/${hidB}/..%2F${hidA}%2Fx.pdf`, { metodo: 'POST', token: B.token, crudo: pdf, cabeceras: { 'Content-Type': 'application/pdf' } })
   comprobar('T7-traversal', 'B no escapa a la carpeta de A con «../»', trav.estado >= 400 || sql(`select count(*) from storage.objects where bucket_id='comprobantes' and name like '${hidA}/%x.pdf'`) === '0', `${trav.estado}`)
@@ -195,9 +200,123 @@ try {
   comprobar('T7-html', 'el bucket rechaza text/html', html.estado >= 400, `${html.estado}`)
   const grande = await api(`/storage/v1/object/comprobantes/${hidB}/${crypto.randomUUID()}.pdf`, { metodo: 'POST', token: B.token, crudo: Buffer.alloc(5 * 1024 * 1024 + 1024, 65), cabeceras: { 'Content-Type': 'application/pdf' } })
   comprobar('T7-tamano', 'el bucket rechaza archivos mayores de 5 MiB', grande.estado >= 400, `${grande.estado}`)
-  const falsoPdf = await api(`/storage/v1/object/comprobantes/${hidB}/${crypto.randomUUID()}.pdf`, { metodo: 'POST', token: B.token, crudo: Buffer.from('<html><script>alert(1)</script></html>'), cabeceras: { 'Content-Type': 'application/pdf' } })
-  if (falsoPdf.estado < 400) rutasSubidas.push('(subido)')
-  comprobar('T7-contenido', 'el bucket valida el CONTENIDO real (HTML declarado como PDF)', falsoPdf.estado >= 400, `se aceptó (${falsoPdf.estado}): el servidor solo valida el tipo declarado`, 'M-01: Storage valida el MIME declarado, no el contenido; mitigado con validación por bytes en el cliente y URL firmadas servidas desde otro origen')
+  // ---- M-01: validación de contenido en el servidor (Edge Function validate-upload)
+  const subir = async (user, ruta, bytes, mime) => {
+    const r = await api('/storage/v1/object/comprobantes/' + ruta, { metodo: 'POST', token: user.token, crudo: bytes, cabeceras: { 'Content-Type': mime } })
+    if (r.estado < 400) rutasSubidas.push(ruta)
+    return r
+  }
+  const validar = (user, ruta) => api('/functions/v1/validate-upload', { metodo: 'POST', token: user.token, cuerpo: { bucket: 'comprobantes', path: ruta } })
+  const existeObj = (ruta) => sql("select count(*) from storage.objects where bucket_id='comprobantes' and name='" + ruta + "'") === '1'
+  const descargar = (user, ruta) => api('/storage/v1/object/authenticated/comprobantes/' + ruta, { token: user.token })
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]), Buffer.from('IHDR'), Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0, 0, 0, 0]), Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82])])
+  const ambB = sql(`select id from public.ambitos where household_id='${hidB}' and name='Personal'`)
+  const catB = sql(`select c.id from public.categorias c where c.household_id='${hidB}' and c.ambito_id='${ambB}' limit 1`)
+  const medB = sql(`select id from public.medios_pago where household_id='${hidB}' limit 1`)
+  sql(`insert into public.funds(household_id, period_id, name, description, is_general, default_amount, priority, icon_key, color_token) values ('${hidB}','${idPeriodoB}','Fondo General','',true,0,1000,'wallet','pri')`)
+  sql(`insert into public.fund_period_budgets(household_id, fund_id, period_id, assigned_amount) select '${hidB}', id, '${idPeriodoB}', 0 from public.funds where household_id='${hidB}' and is_general`)
+  const nuevaRuta = (ext) => hidB + '/' + crypto.randomUUID() + '/' + Date.now() + '.' + ext
+
+  // Sin validar, el archivo no se puede descargar ni firmar, aunque sea del propio hogar
+  const sinValidar = nuevaRuta('pdf')
+  await subir(B, sinValidar, pdf, 'application/pdf')
+  const dlSin = await descargar(B, sinValidar)
+  comprobar('M01-sin-validar-descarga', 'un archivo subido pero no validado no se puede descargar (ni por su dueño)', dlSin.estado >= 400, String(dlSin.estado))
+  const firmaSin = await api('/storage/v1/object/sign/comprobantes/' + sinValidar, { metodo: 'POST', token: B.token, cuerpo: { expiresIn: 60 } })
+  comprobar('M01-sin-validar-firma', 'un archivo no validado no obtiene URL firmada', firmaSin.estado >= 400, String(firmaSin.estado))
+  const gSin = await rpc(B, 'create_expense', { p: { description: 'Con archivo sin validar', amount: 5, expense_date: hoy, ambito_id: ambB, categoria_id: catB, payment_method_id: medB, expense_type: 'variable', is_recurring: false, receipt_path: sinValidar }, p_key: crypto.randomUUID() })
+  comprobar('M01-sin-validar-gasto', 'un gasto no puede adjuntar un archivo no validado (GD010)', gSin.estado >= 400 && /GD010/.test(gSin.texto), gSin.estado + ' ' + gSin.texto.slice(0, 90))
+
+  // Válidos
+  const v1 = await validar(B, sinValidar)
+  comprobar('M01-pdf-valido', 'PDF válido: el servidor lo acepta', v1.estado === 200 && v1.json?.ok === true && v1.json?.mime === 'application/pdf', v1.estado + ' ' + v1.texto.slice(0, 80))
+  comprobar('M01-pdf-descarga', 'tras validar, el dueño sí lo descarga', (await descargar(B, sinValidar)).estado === 200)
+  const gOk = await rpc(B, 'create_expense', { p: { description: 'Con archivo validado', amount: 5, expense_date: hoy, ambito_id: ambB, categoria_id: catB, payment_method_id: medB, expense_type: 'variable', is_recurring: false, receipt_path: sinValidar }, p_key: crypto.randomUUID() })
+  comprobar('M01-gasto-validado', 'un gasto sí adjunta un archivo validado', gOk.estado === 200, gOk.estado + ' ' + gOk.texto.slice(0, 90))
+  const rImg = nuevaRuta('png')
+  await subir(B, rImg, png, 'image/png')
+  const v2 = await validar(B, rImg)
+  comprobar('M01-imagen-valida', 'imagen válida: el servidor la acepta', v2.estado === 200 && v2.json?.mime === 'image/png', v2.estado + ' ' + v2.texto.slice(0, 80))
+
+  // Rechazos: el archivo queda eliminado
+  const casos = [
+    ['M01-html-como-pdf', 'HTML disfrazado de PDF', 'pdf', Buffer.from('<html><script>alert(1)</script></html>'), 'application/pdf', 'tipo'],
+    ['M01-extension', 'archivo con extensión incorrecta (PDF con extensión .png)', 'png', pdf, 'application/pdf', 'extension'],
+    ['M01-mime-falso', 'tipo MIME falsificado (PNG declarado como PDF)', 'pdf', png, 'application/pdf', 'mime'],
+    ['M01-corrupto', 'PDF corrupto (sin %%EOF)', 'pdf', Buffer.from('%PDF-1.4\n1 0 obj<<>>'), 'application/pdf', 'corrupto'],
+    ['M01-activo', 'PDF con JavaScript', 'pdf', Buffer.from('%PDF-1.4\n<</S/JavaScript/JS(app.alert(1))>>\n%%EOF'), 'application/pdf', 'contenido_activo'],
+  ]
+  for (const [id, desc, ext, bytes, mime, motivo] of casos) {
+    const ruta = nuevaRuta(ext)
+    const up = await subir(B, ruta, bytes, mime)
+    const v = await validar(B, ruta)
+    comprobar(id, desc + ': rechazado (422 «' + motivo + '») y eliminado de Storage', up.estado < 400 && v.estado === 422 && v.json?.motivo === motivo && !existeObj(ruta), 'subida ' + up.estado + ', validación ' + v.estado + ' ' + v.texto.slice(0, 80))
+  }
+  comprobar('M01-grande', 'archivo de más de 5 MiB: rechazado ya en la subida', grande.estado >= 400, String(grande.estado))
+
+  // Hogar ajeno
+  const vAjeno = await validar(B, rutaA)
+  comprobar('M01-hogar-ajeno', 'B no puede pedir la validación de un archivo del hogar de A (403)', vAjeno.estado === 403, String(vAjeno.estado))
+  const vAnon = await api('/functions/v1/validate-upload', { metodo: 'POST', cuerpo: { bucket: 'comprobantes', path: rutaA } })
+  comprobar('M01-anon', 'sin sesión no se puede validar nada', vAnon.estado >= 400, String(vAnon.estado))
+  comprobar('M01-comprobante-existente', 'el comprobante existente de A sigue intacto y descargable por A', existeObj(rutaA) && (await descargar(A, rutaA)).estado === 200)
+  const insVal = await api('/rest/v1/validated_uploads', { metodo: 'POST', token: B.token, cuerpo: { bucket: 'comprobantes', path: hidB + '/falso.pdf', user_id: B.id, household_id: hidB, mime: 'application/pdf', size_bytes: 10, sha256: 'x' } })
+  comprobar('M01-registro-protegido', 'un usuario no puede registrar por su cuenta una validación', insVal.estado >= 400, String(insVal.estado))
+
+  await pruebasBypass({ api, sql, comprobar, A, B, hidA, hidB, rpc, rutasSubidas, BASE, ANON, hoy, ambB, catB, medB, idGastoA, ambA: amb, catA: cat, medA: med })
+
+  await pruebasReservasIntegridad({ rutaProtegidaA: rutaA, api, sql, comprobar, A, B, hidA, hidB, rpc, rutasSubidas, BASE, ANON, SERVICIO, hoy, idGastoA, ambA: amb, catA: cat, medA: med })
+
+  // ---- Gate 2: foto de perfil, onboarding y consentimientos entre dos usuarios
+  const cuerpoWebp = Buffer.concat([Buffer.from('WEBPVP8L'), Buffer.alloc(4)])
+  const tamWebp = Buffer.alloc(4); tamWebp.writeUInt32LE(cuerpoWebp.length)
+  const webp = Buffer.concat([Buffer.from('RIFF'), tamWebp, cuerpoWebp])
+  const subirAvatar = async (user, ruta, bytes, mime = 'image/webp') => api('/storage/v1/object/avatares/' + ruta, { metodo: 'POST', token: user.token, crudo: bytes, cabeceras: { 'Content-Type': mime } })
+  const validarAvatar = (user, ruta) => api('/functions/v1/validate-upload', { metodo: 'POST', token: user.token, cuerpo: { bucket: 'avatares', path: ruta } })
+  const rutaAvA = A.id + '/avatar-1.webp'
+  const subA = await subirAvatar(A, rutaAvA, webp)
+  const valA = await validarAvatar(A, rutaAvA)
+  const setA = await rpc(A, 'set_avatar', { p_path: rutaAvA })
+  comprobar('G2-avatar-propio', 'control positivo: A sube, valida y asigna su foto', subA.estado === 200 && valA.estado === 200 && setA.estado === 200, subA.estado + '/' + valA.estado + '/' + setA.estado + ' ' + setA.texto.slice(0, 80))
+  comprobar('G2-avatar-descarga-propia', 'A sí descarga su foto', (await api('/storage/v1/object/authenticated/avatares/' + rutaAvA, { token: A.token })).estado === 200)
+  antes = huella() // la foto de A es parte legítima de su estado: desde aquí se compara frente a los ataques de B
+  comprobar('G2-avatar-descarga-ajena', 'B no descarga la foto de A', (await api('/storage/v1/object/authenticated/avatares/' + rutaAvA, { token: B.token })).estado >= 400)
+  comprobar('G2-avatar-firma-ajena', 'B no obtiene URL firmada de la foto de A', (await api('/storage/v1/object/sign/avatares/' + rutaAvA, { metodo: 'POST', token: B.token, cuerpo: { expiresIn: 60 } })).estado >= 400)
+  comprobar('G2-avatar-subida-ajena', 'B no sube archivos a la carpeta de A', (await subirAvatar(B, A.id + '/avatar-2.webp', webp)).estado >= 400)
+  comprobar('G2-avatar-borrado-ajeno', 'B no borra la foto de A', (await api('/storage/v1/object/avatares/' + rutaAvA, { metodo: 'DELETE', token: B.token, crudo: '' })).estado >= 400 || sql("select count(*) from storage.objects where bucket_id='avatares' and name='" + rutaAvA + "'") === '1')
+  comprobar('G2-avatar-validacion-ajena', 'B no puede validar la foto de A (403)', (await validarAvatar(B, rutaAvA)).estado === 403)
+  const setRobo = await rpc(B, 'set_avatar', { p_path: rutaAvA })
+  comprobar('G2-avatar-robo', 'B no puede asignarse la foto de A (GD010)', setRobo.estado >= 400 && /GD010/.test(setRobo.texto), setRobo.estado + ' ' + setRobo.texto.slice(0, 80))
+  const rutaBSin = B.id + '/avatar-sin-validar.webp'
+  await subirAvatar(B, rutaBSin, webp)
+  const setSin = await rpc(B, 'set_avatar', { p_path: rutaBSin })
+  comprobar('G2-avatar-sin-validar', 'una foto propia sin validar no se puede asignar (GD010)', setSin.estado >= 400 && /GD010/.test(setSin.texto), setSin.estado + ' ' + setSin.texto.slice(0, 80))
+  const rutaBFalsa = B.id + '/avatar-falsa.webp'
+  await subirAvatar(B, rutaBFalsa, Buffer.from('<html><script>alert(1)</script></html>'))
+  const valFalsa = await validarAvatar(B, rutaBFalsa)
+  comprobar('G2-avatar-falsa', 'HTML disfrazado de WebP: rechazado (422) y eliminado', valFalsa.estado === 422 && sql("select count(*) from storage.objects where bucket_id='avatares' and name='" + rutaBFalsa + "'") === '0', valFalsa.estado + ' ' + valFalsa.texto.slice(0, 80))
+  const rutaBPdf = B.id + '/avatar-pdf.webp'
+  await subirAvatar(B, rutaBPdf, Buffer.from('%PDF-1.4\n%%EOF'), 'image/webp')
+  const valPdf = await validarAvatar(B, rutaBPdf)
+  comprobar('G2-avatar-pdf', 'un PDF no sirve como foto (422)', valPdf.estado === 422, String(valPdf.estado))
+
+  const onbB = await rpc(B, 'save_onboarding', { p: { step: 1, display_name: 'Solo B', household_name: 'Hogar de B' } })
+  comprobar('G2-onboarding-propio', 'B guarda su onboarding', onbB.estado === 200 && onbB.json?.display_name === 'Solo B', onbB.estado + ' ' + onbB.texto.slice(0, 80))
+  comprobar('G2-onboarding-aislado', 'el onboarding de B no toca el perfil ni el hogar de A', sql("select display_name is distinct from 'Solo B' from public.profiles where user_id='" + A.id + "'") === 't' && sql("select name is distinct from 'Hogar de B' from public.households where id='" + hidA + "'") === 't')
+  const finB = await rpc(B, 'finish_onboarding', {})
+  comprobar('G2-onboarding-sin-edad', 'sin declaración de mayoría de edad no se termina el onboarding', finB.estado >= 400, finB.estado + ' ' + finB.texto.slice(0, 80))
+  const conB = await rpc(B, 'record_consent', { p_purpose: 'declaracion_mayor_18', p_granted: true })
+  comprobar('G2-consentimiento-propio', 'B registra su declaración', conB.estado === 200, String(conB.estado))
+  const verA = await api('/rest/v1/user_consents?select=*', { token: A.token })
+  comprobar('G2-consentimiento-ajeno', 'A no ve el consentimiento de B', verA.estado === 200 && Array.isArray(verA.json) && verA.json.every((f) => f.user_id !== B.id))
+  const insCons = await api('/rest/v1/user_consents', { metodo: 'POST', token: B.token, cuerpo: { user_id: B.id, purpose: 'terminos', granted: true } })
+  comprobar('G2-consentimiento-directo', 'no se pueden insertar consentimientos saltando la RPC', insCons.estado >= 400, String(insCons.estado))
+  const updCons = await api('/rest/v1/user_consents?user_id=eq.' + B.id, { metodo: 'PATCH', token: B.token, cuerpo: { granted: false }, cabeceras: { Prefer: 'return=representation' } })
+  comprobar('G2-consentimiento-inmutable', 'la evidencia de consentimiento no se edita', updCons.estado >= 400 || (Array.isArray(updCons.json) && updCons.json.length === 0), String(updCons.estado))
+  const docFalso = await rpc(B, 'record_consent', { p_purpose: 'terminos', p_granted: true, p_doc_type: 'terminos', p_doc_version: '9.9' })
+  comprobar('G2-documento-inexistente', 'no se acepta un documento legal que no está publicado', docFalso.estado >= 400, String(docFalso.estado))
+  const perfilPatch = await api('/rest/v1/profiles?user_id=eq.' + B.id, { metodo: 'PATCH', token: B.token, cuerpo: { avatar_path: rutaAvA }, cabeceras: { Prefer: 'return=representation' } })
+  comprobar('G2-avatar-via-tabla', 'tampoco se puede apuntar a la foto de A actualizando profiles directamente', perfilPatch.estado >= 400 && /GD010/.test(perfilPatch.texto), perfilPatch.estado + ' ' + perfilPatch.texto.slice(0, 80))
 
   // ---- Integridad: nada de A cambió
   const despues = huella()
@@ -207,6 +326,7 @@ try {
   // ---- Limpieza: archivos y usuarios ficticios (cascada sobre sus hogares)
   try {
     for (const ruta of rutasSubidas.filter((r) => r.includes('/'))) await fetch(`${BASE}/storage/v1/object/comprobantes/${ruta}`, { method: 'DELETE', headers: { apikey: SERVICIO, Authorization: `Bearer ${SERVICIO}` } })
+    sql(`set local session_replication_role = replica; delete from storage.objects where bucket_id='avatares' and (name like '${A?.id ?? 'x'}/%' or name like '${B?.id ?? 'x'}/%')`)
     sql(`delete from storage.objects where bucket_id='comprobantes' and name like '${hidA ?? 'x'}/%' or name like '${hidB ?? 'x'}/%'`)
   } catch { /* se informa abajo */ }
   for (const u of [A, B]) if (u?.id) await admin(`/auth/v1/admin/users/${u.id}`, 'DELETE')
