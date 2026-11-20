@@ -43,7 +43,7 @@ try {
   const nuevas = todas.filter((f) => f.slice(0, 14) > ULTIMA_ANTERIOR)
   for (const m of previas) { const r = psql(BD, null, readFileSync(`supabase/migrations/${m}`, 'utf8')); if (r.status !== 0) throw new Error(`esquema anterior: ${m}: ${(r.stderr || '').split('\n')[0]}`) }
   paso(`esquema anterior instalado (${previas.length} migraciones, hasta ${ULTIMA_ANTERIOR})`, true)
-  paso(`migraciones a probar: ${nuevas.join(', ')}`, nuevas.length === 3)
+  paso(`migraciones a probar: ${nuevas.join(', ')}`, nuevas.length === 4)
 
   // Datos representativos con las fixtures de pruebas (la línea que marca el onboarding no existe en el esquema anterior)
   const fixtures = readFileSync('supabase/fixtures/e2e.sql', 'utf8')

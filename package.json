@@ -20,6 +20,7 @@
     "verify:security": "node scripts/verificar-seguridad.mjs",
     "test:escaner": "node scripts/probar-escaner-secretos.mjs",
     "audit:historial": "node scripts/auditar-historial-git.mjs",
+    "test:limite": "node scripts/probar-limite-validaciones.mjs",
     "audit:aislamiento": "node scripts/auditar-aislamiento.mjs",
     "verify:upgrade": "node scripts/verificar-actualizacion.mjs",
     "staging:inventario": "node scripts/staging/inventario-migraciones.mjs",

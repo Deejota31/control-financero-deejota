@@ -1,6 +1,6 @@
 import { validarArchivo, type TipoArchivo } from '../_shared/archivos.ts'
 import { md5Hex } from '../_shared/md5.ts'
-import { inicioVentana, reintentarEnSegundos, superaLimite, totalDeContentRange } from '../_shared/limites.ts'
+import { MAX_POR_VENTANA, VENTANA_SEG, interpretarDecision, tipoDeAccion } from '../_shared/limites.ts'
 
 // Valida por contenido un archivo ya subido a Storage y, solo si es válido, registra la identidad EXACTA del objeto aprobado
 // (id, versión, eTag, tamaño, SHA-256 calculado aquí) en `validated_uploads`. Fail-closed: cualquier error, tiempo de espera, cambio del objeto
@@ -31,6 +31,15 @@ Deno.serve(async (req) => {
     if (!auth.ok) return reply({ error: 'Sesión no válida.' }, 401)
     const usuario = (await auth.json()).id as string
     const { bucket, path, accion } = await req.json()
+    // Límite por persona, decidido por la BASE DE DATOS (atómico por usuario). La identidad es la que Auth devolvió para este JWT: nada del cuerpo la altera.
+    // Se registra ANTES de hacer el trabajo (los intentos fallidos también consumen cupo) y es fail-closed: si no se puede decidir, no se hace nada.
+    const tipo = tipoDeAccion(accion)
+    const decision = await fetch(`${url}/rest/v1/rpc/registrar_intento_validacion`, {
+      method: 'POST', headers: { apikey: secret, authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user: usuario, p_kind: tipo, p_max: MAX_POR_VENTANA[tipo], p_ventana_seg: VENTANA_SEG }), signal: AbortSignal.timeout(10000),
+    }).then(async (r) => (r.ok ? interpretarDecision(await r.json().catch(() => null)) : null)).catch(() => null)
+    if (!decision) return reply({ error: 'No se pudo comprobar el límite de uso. Inténtalo de nuevo.' }, 503)
+    if (!decision.permitido) return new Response(JSON.stringify({ error: 'Demasiadas solicitudes en poco tiempo. Inténtalo más tarde.', motivo: 'limite' }), { status: 429, headers: { ...headers, 'Retry-After': String(decision.reintentarSeg) } })
     const cfg = typeof bucket === 'string' ? BUCKETS[bucket] : undefined
     if (!cfg || typeof path !== 'string' || !RUTA.test(path) || path.includes('..') || path.includes('//')) return reply({ error: 'Solicitud no válida.' }, 400)
     const carpeta = path.split('/')[0]
@@ -46,19 +55,6 @@ Deno.serve(async (req) => {
       const m = await rest(`household_members?select=household_id&user_id=eq.${usuario}&household_id=eq.${carpeta}`)
       if (!m.ok || (await m.json()).length === 0) return reply({ error: 'No permitido.' }, 403)
       hogar = carpeta
-    }
-
-    // Límite por persona (no aplica a «descartar», que no deja registro y solo libera espacio). Fail-closed: si no se puede contar, no se valida.
-    if (accion !== 'descartar') {
-      const desde = encodeURIComponent(inicioVentana(new Date()))
-      const contar = async (tabla: string, columna: string) => {
-        const r = await rest(`${tabla}?select=id&user_id=eq.${usuario}&${columna}=gte.${desde}`, { method: 'HEAD', headers: { Prefer: 'count=exact', Range: '0-0' } })
-        return r.ok || r.status === 206 ? totalDeContentRange(r.headers.get('content-range')) : Number.NaN
-      }
-      const total = (await contar('validated_uploads', 'validated_at')) + (await contar('upload_rejections', 'created_at'))
-      if (superaLimite(total)) {
-        return new Response(JSON.stringify({ error: 'Demasiadas validaciones en poco tiempo. Inténtalo más tarde.', motivo: 'limite' }), { status: 429, headers: { ...headers, 'Retry-After': String(reintentarEnSegundos()) } })
-      }
     }
 
     // Identidad del objeto ANTES y DESPUÉS de leerlo: si cambió (borrado/reemplazado durante la validación) no se aprueba nada.

@@ -1,31 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_POR_VENTANA, VENTANA_MS, inicioVentana, reintentarEnSegundos, superaLimite, totalDeContentRange } from '../../supabase/functions/_shared/limites'
+import { MAX_POR_VENTANA, VENTANA_SEG, interpretarDecision, tipoDeAccion } from '../../supabase/functions/_shared/limites'
 
-describe('límite de validaciones por persona', () => {
-  it('permite hasta el máximo menos uno y bloquea al alcanzarlo', () => {
-    expect(superaLimite(0)).toBe(false)
-    expect(superaLimite(MAX_POR_VENTANA - 1)).toBe(false)
-    expect(superaLimite(MAX_POR_VENTANA)).toBe(true)
-    expect(superaLimite(MAX_POR_VENTANA + 500)).toBe(true)
+describe('límite de intentos de validación (interpretación de la decisión de la base)', () => {
+  it('permite cuando la base responde permitido=true', () => {
+    expect(interpretarDecision([{ permitido: true, usados: 3, reintentar_seg: 0 }])).toEqual({ permitido: true, reintentarSeg: 0 })
   })
-  it('es fail-closed ante un total ilegible', () => {
-    expect(superaLimite(Number.NaN)).toBe(true)
-    expect(superaLimite(-1)).toBe(true)
-    expect(superaLimite(Number.POSITIVE_INFINITY)).toBe(true)
+  it('deniega con la espera indicada, acotada a la ventana', () => {
+    expect(interpretarDecision([{ permitido: false, usados: 60, reintentar_seg: 125 }])).toEqual({ permitido: false, reintentarSeg: 125 })
+    expect(interpretarDecision([{ permitido: false, usados: 60, reintentar_seg: 999999 }])?.reintentarSeg).toBe(VENTANA_SEG)
+    expect(interpretarDecision([{ permitido: false, usados: 60, reintentar_seg: 1.2 }])?.reintentarSeg).toBe(2)
   })
-  it('lee el total de content-range y devuelve NaN si no puede', () => {
-    expect(totalDeContentRange('0-0/17')).toBe(17)
-    expect(totalDeContentRange('*/0')).toBe(0)
-    expect(Number.isNaN(totalDeContentRange(null))).toBe(true)
-    expect(Number.isNaN(totalDeContentRange('0-0/*'))).toBe(true)
-    expect(Number.isNaN(totalDeContentRange('basura'))).toBe(true)
+  it('es fail-closed: cualquier forma inesperada devuelve null (quien llama debe negar)', () => {
+    for (const x of [null, undefined, {}, [], [{}], [{ permitido: 'true' }], [{ permitido: 1 }], [{ permitido: true }, { permitido: true }], 'permitido', [null]]) {
+      expect(interpretarDecision(x)).toBeNull()
+    }
   })
-  it('la ventana empieza exactamente una hora antes', () => {
-    const ahora = new Date('2026-11-20T12:00:00.000Z')
-    expect(inicioVentana(ahora)).toBe('2026-11-20T11:00:00.000Z')
-    expect(inicioVentana(ahora, 1000)).toBe('2026-11-20T11:59:59.000Z')
+  it('una denegación sin espera legible sigue siendo denegación (ventana completa), nunca permiso ni error', () => {
+    for (const f of [{ permitido: false }, { permitido: false, reintentar_seg: 'x' }, { permitido: false, reintentar_seg: -5 }, { permitido: false, reintentar_seg: 0 }]) {
+      expect(interpretarDecision([f])).toEqual({ permitido: false, reintentarSeg: VENTANA_SEG })
+    }
   })
-  it('Retry-After cubre la ventana completa', () => {
-    expect(reintentarEnSegundos()).toBe(VENTANA_MS / 1000)
+  it('los topes y el tipo de acción son los esperados; lo desconocido cuenta como validar', () => {
+    expect(MAX_POR_VENTANA).toEqual({ validar: 60, descartar: 120 })
+    expect(VENTANA_SEG).toBe(3600)
+    expect(tipoDeAccion('descartar')).toBe('descartar')
+    for (const a of [undefined, null, 'validar', 'Descartar', 'descartar ', 5, {}]) expect(tipoDeAccion(a)).toBe('validar')
   })
 })

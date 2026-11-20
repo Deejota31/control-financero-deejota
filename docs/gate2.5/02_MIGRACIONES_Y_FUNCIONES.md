@@ -1,7 +1,7 @@
 # 2. Migraciones, Edge Functions y mantenimiento
 
 ## 2.1 Inventario (generado con `npm run staging:inventario`; huellas SHA-256 completas con `-- --json`)
-35 migraciones en el repositorio. **Ninguna se asume aplicada remotamente**; el único dato confirmado por la persona responsable es que producción tiene aplicadas las anteriores a fondos multimoneda (hasta `20261118000001`). Lo real se verifica con `supabase/staging/00_precheck_historial.sql` (staging) y, **en lectura**, con el historial de producción cuando se autorice.
+36 migraciones en el repositorio. **Ninguna se asume aplicada remotamente**; el único dato confirmado por la persona responsable es que producción tiene aplicadas las anteriores a fondos multimoneda (hasta `20261118000001`). Lo real se verifica con `supabase/staging/00_precheck_historial.sql` (staging) y, **en lectura**, con el historial de producción cuando se autorice.
 
 | Grupo | Migraciones | Estado en producción | En staging (proyecto nuevo) |
 | --- | --- | --- | --- |
@@ -9,6 +9,7 @@
 | Fondos multimoneda (PR #6) | `20261119000001` … `05` (5) | **Sin confirmar**; PR #6 abierto | Se aplican |
 | Gate 1 | `20261120000001_endurecimiento_permisos` | Pendiente | Se aplica |
 | Gate 2 | `20261120000002_validacion_archivos`, `20261120000003_identidad_onboarding` | Pendiente | Se aplican |
+| Gate 2.5 | `20261120000004_limite_validaciones` (tabla de intentos + decisión atómica; depende solo de `auth.users`) | Pendiente | Se aplica con el lote (b) |
 
 ## 2.2 Orden exacto, dependencias y conflictos
 Orden = orden cronológico del nombre de archivo (la CLI lo impone). Dependencias relevantes:
@@ -33,7 +34,7 @@ Orden = orden cronológico del nombre de archivo (la CLI lo impone). Dependencia
 
 ## 2.4 Procedimiento de aplicación en staging (cuando se autorice)
 1. `git rev-parse HEAD` = commit del Gate 2 (o el que se indique); árbol limpio.
-2. `supabase db push --dry-run` (muestra qué se aplicaría; **no** aplica) y comparar la lista con `npm run staging:inventario` → deben coincidir las 35.
+2. `supabase db push --dry-run` (muestra qué se aplicaría; **no** aplica) y comparar la lista con `npm run staging:inventario` → deben coincidir las 36.
 3. Aplicar en dos tandas para poder probar entre ellas: (a) `…025` a `…119000005` + `…120000001`; (b) `…120000002` y `…120000003` **después** de desplegar `validate-upload` (2.5).
 4. Tras cada tanda: `select version from supabase_migrations.schema_migrations order by 1` = lista esperada; `supabase db lint`; ejecutar las pruebas pgTAP del repositorio contra staging **solo si** se hace en una base desechable (no en el proyecto compartido: las pruebas insertan usuarios fijos; usar transacciones con `ROLLBACK` o ejecutarlas en el proyecto vacío antes de sembrar datos).
 5. Verificación RLS: todas las tablas de `public` con RLS (`select count(*) from pg_tables where schemaname='public' and not rowsecurity` = 0) y funciones `SECURITY DEFINER` con `search_path` fijo (mismas consultas que `verify:install`).

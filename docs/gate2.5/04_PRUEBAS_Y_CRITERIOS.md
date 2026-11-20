@@ -8,7 +8,7 @@ Todas las pruebas se ejecutan **solo en staging**, con usuarios ficticios y dato
 | P-01 | `verificar-entorno.mjs` sobre `.env.staging` | salida ✔ | 0 reglas incumplidas |
 | P-02 | `00_precheck_historial.sql` | resultado de las consultas | proyecto vacío; extensiones disponibles o alternativa elegida |
 | P-03 | `01_prueba_permisos_triggers.sql` | tres avisos «OK» | los tres permisos concedidos (si no: se elige alternativa 2.7 antes de seguir) |
-| P-04 | Historial de migraciones tras aplicar | lista de versiones + huellas | coincide con el inventario (35) |
+| P-04 | Historial de migraciones tras aplicar | lista de versiones + huellas | coincide con el inventario (36) |
 | P-05 | RLS y `search_path` (consultas de `verify:install`) | conteos | 0 tablas sin RLS, 0 `SECURITY DEFINER` sin `search_path` |
 | P-06 | Plataforma: ¿`anon` sin privilegios en `public`? | consulta de privilegios | 0 |
 
@@ -25,7 +25,7 @@ Variante protegida de `scripts/auditar-aislamiento.mjs` (+ `scripts/lib/m01-*.mj
 | M-S07 | Históricos: instantánea con comprobantes pre-existentes (cargados **antes** de la migración `…02` en una prueba de actualización en staging), cuarentena, recuperación sin tocar importes | históricos accesibles; inválidos en cuarentena; importes idénticos |
 | M-S08 | Aislamiento de hogares: B no ve, firma, valida, descarta, mueve ni copia lo de A | 100 % denegado |
 | M-S09 | `purge-uploads` manual con clave de servicio y sin ella; **ejecución programada real** (≥ 2 ciclos) | 403 sin clave; ciclo `succeeded`; no toca validados/históricos/rechazados |
-| M-S10 | Límite de validaciones por usuario (cuando se implemente) | 429 al exceder |
+| M-S10 | Límite de validaciones por usuario: `node scripts/probar-limite-validaciones.mjs --destino=staging` (13 comprobaciones: ráfagas concurrentes, evasión, fail-closed, ventana) | 13/13; exactamente 60 procesadas por hora y persona; 429 al exceder |
 | M-S11 | URL firmada emitida antes de un intento de sustitución | nunca sirve bytes distintos |
 | M-S12 | Logs: sin tokens ni datos personales en los registros de la función | revisión manual + búsqueda |
 **Criterio de cierre de M-01 remoto:** M-S01…M-S12 aprobadas **y** P-03 concedido **y** purga programada verificada. Si P-03 falla: M-01 permanece «cerrado localmente, no validado remotamente».

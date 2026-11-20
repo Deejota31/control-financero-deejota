@@ -14,11 +14,12 @@ Fecha: 2026-11-20 · Estado: **solo preparación**. No se creó ningún recurso 
 | 7 | `07_REVISION_MIGRACIONES.md` | Revisión de efectos, dependencias, funciones/disparadores, compatibilidad con datos y recuperación; clasificación de evidencia (confirmado manualmente vs verificado en remoto) |
 | 8 | `08_GUIA_CREAR_PROYECTO_STAGING.md` | Guía exacta para crear el proyecto Supabase de staging (nombre, región, plan, configuración, variables, separación, costos a confirmar) |
 | 9 | `09_EVALUACION_SMTP.md` | Evaluación de proveedores SMTP (sin contratar) |
+| 11 | `11_CAPTCHA_Y_USUARIOS_DE_PRUEBA.md` | Comparación de CAPTCHA (Turnstile/hCaptcha) con Supabase y la CSP; estrategia de usuarios ficticios y compatibilidad de gancho/disparador con las pruebas administrativas |
 | 10 | `10_ACCION_13_Y_AUDITORIA_SECRETOS.md` | Alcance de la acción 13 y su estado, capas fail-closed, auditoría de secretos (historial Git, herramientas especializadas) |
 | 0 | `00_INFORME_PREPARACION.md` | **Informe de la preparación**: qué se preparó, qué se verificó, qué falta, qué requiere autorización, qué bloquea el registro público, costos |
 
 ## Herramientas preparadas (locales y seguras; ninguna se conecta a nada)
-- `npm run staging:inventario` — inventario de las 35 migraciones con huellas SHA-256, grupos, objetos que tocan y avisos (`scripts/staging/inventario-migraciones.mjs`).
+- `npm run staging:inventario` — inventario de las 36 migraciones con huellas SHA-256, grupos, objetos que tocan y avisos (`scripts/staging/inventario-migraciones.mjs`).
 - `node scripts/staging/verificar-entorno.mjs <.env.staging>` — verifica, **sin red**, que el entorno de staging no apunta a producción, no reutiliza claves de desarrollo, no publica secretos en variables `VITE_*` y que los proveedores sociales siguen apagados.
 - `npm run staging:guardia` — pruebas de la guardia (`scripts/staging/lib/guardia.mjs`): niega por defecto, bloquea siempre la referencia de producción, exige lista blanca de staging y confirmación explícita.
 - `supabase/staging/00_precheck_historial.sql` (solo lectura) y `01_prueba_permisos_triggers.sql` (con `ROLLBACK`): para ejecutar a mano en el SQL Editor de **staging** y conocer el historial real y si se pueden crear los disparadores de M-01.

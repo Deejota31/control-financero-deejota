@@ -22,7 +22,7 @@ Alcance autorizado: preparar y avanzar el soporte de código local de `staging`.
 | `vitest run` (completo) | **56 archivos, 644 pruebas, 0 fallos** (incluye 19 de `env`, 14 nuevas de staging y claves) |
 | `npm run test:escaner` | **17 pruebas superadas** |
 | `npm run staging:guardia` | 10 comprobaciones superadas |
-| `npm run staging:inventario` | 35 migraciones; 8 pendientes en producción (**por declaración tuya**, no verificado) |
+| `npm run staging:inventario` | 36 migraciones; 9 pendientes en producción (**por declaración tuya**, no verificado) |
 | `npm run verify:security` | **correcto** (incluye builds de producción **y staging**) |
 | `npm run build` | correcto |
 | `verificar-entorno.mjs` con archivos de ejemplo | acepta uno válido; rechaza la referencia de producción y una referencia esperada que no coincide |
@@ -51,6 +51,9 @@ Proyecto Supabase de staging (Free o Pro, y posible cargo por segundo proyecto e
 
 ## 6b. Adenda (tras la aprobación de `a5817b6` y `a07c3eb`)
 Acción 13 implementada localmente salvo CAPTCHA (doc. 10); auditoría del historial de Git sin hallazgos (83 commits); decisión de organización separada y hechos de planes consultados (doc. 8 §8.5b, incluido que el límite de 2 proyectos gratuitos cuenta entre organizaciones). Verificaciones: auditoría local **333/333**, límite 429 en vivo, siembra sintética ensayada en local con datos reales intactos (134 gastos activos, S/ 10 879,52).
+
+## 6c. Adenda (tras la aprobación de `bf5f56a`)
+Revisión del límite de validaciones: la primera versión no resistía concurrencia y se **rediseñó** como decisión atómica en la base (migración `…120000004`, 36 migraciones en total); 13 pruebas adversariales + 18 pgTAP + 5 unitarias. Prechecks reescritos (una consulta de solo lectura; el de permisos con guardia de base vacía, ROLLBACK e informe por excepción) y ensayados en local. Comparación de CAPTCHA y estrategia de usuarios de prueba en el doc. 11. Guía para obtener/verificar los datos de staging en el doc. 8 §8.7. Nada remoto.
 
 ## 7. Estado de M-01 y Gate 3
 M-01: **cerrado localmente, NO validado remotamente.** Gate 3: **en espera.**

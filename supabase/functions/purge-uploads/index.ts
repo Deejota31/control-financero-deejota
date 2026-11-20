@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
       if (d.ok) eliminadas++
     }
     const lib = await fetch(`${url}/rest/v1/rpc/liberar_reservas_huerfanas`, { method: 'POST', headers: h, body: JSON.stringify({ p_dias: Number(dias) }), signal: AbortSignal.timeout(15000) })
-    return reply({ ok: true, eliminadas, reservas_liberadas: lib.ok ? await lib.json() : null })
+    const intentos = await fetch(`${url}/rest/v1/rpc/purgar_intentos_validacion`, { method: 'POST', headers: h, body: JSON.stringify({ p_horas: 24 }), signal: AbortSignal.timeout(15000) })
+    return reply({ ok: true, eliminadas, reservas_liberadas: lib.ok ? await lib.json() : null, intentos_purgados: intentos.ok ? await intentos.json() : null })
   } catch {
     return reply({ error: 'No se pudo completar el mantenimiento.' }, 500)
   }

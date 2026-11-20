@@ -72,5 +72,20 @@ Fuentes: [Pricing](https://supabase.com/pricing), [pausa de proyectos gratuitos]
 - [ ] Si Google Cloud te pide método de pago para crear el proyecto de OAuth.
 Detén la creación si el panel muestra un cargo que no esperabas y avísame.
 
-## 8.7 Después de crearlo
+## 8.7 Cómo obtener y verificar cada dato (para pasármelos, sin secretos)
+| Dato | Dónde / cómo | Cómo verificarlo | Pásame |
+| --- | --- | --- | --- |
+| **Referencia (ref)** | URL del panel `…/project/<ref>` o *Settings → General → Reference ID* | 20 caracteres minúsculas/números; **≠ `etdmfawgyavkfpulenpu`**; coincide con el subdominio de *Settings → API → Project URL* | El ref |
+| **Región** | *Settings → General* (o *Infrastructure*) | Anótala y compárala con la de producción | Región de staging y de producción |
+| **Plan** | *Organization → Billing* de «Deejota Staging» | Debe decir Free y **sin método de pago/cargos**; si pide tarjeta, detente | «Free» o el plan que muestre |
+| **Formato de claves** | *Settings → API Keys* | Solo mira el **prefijo**: `sb_publishable_…`/`sb_secret_…` (nuevas) o dos claves JWT que empiezan por `eyJ` (clásicas). **No copies los valores al chat** | «nuevas» o «clásicas» |
+| **Extensiones** | Resultado de `00_precheck_historial.sql` (filas «extensión …») y *Database → Extensions* | `pg_cron`, `pg_net`, `supabase_vault` con «disponible» | Las filas de extensión |
+| **Estado inicial de Auth** | *Authentication → Sign In / Providers*, *URL Configuration*, *Password*, *Hooks*, *Rate Limits* | Registro **desactivado**, *Confirm email* **activado**, *Manual linking* **activado**, **0 proveedores** habilitados, sin hook, política de contraseña ≥ 10 con complejidad | Una lista «campo → valor» (captura sin claves, o texto) |
+| **Precheck de historial** | Pegar `00_precheck_historial.sql` completo en el SQL Editor | El AVISO debe decir «vacío (esperado en staging)». Es **una sola consulta** y no falla aunque falte el historial | Todas las filas del resultado |
+| **Compatibilidad de disparadores** | Pegar `01_prueba_permisos_triggers.sql` completo en el SQL Editor **después** del anterior | El editor mostrará un **ERROR** que empieza por «RESULTADO DE LA PRUEBA (no es un fallo…)» con tres líneas `OK`/`NO PERMITIDO`. Si en cambio dice «ABORTADO: la base no está vacía», **detente**: no es el proyecto correcto | El texto del mensaje |
+| **Aislamiento de producción** | Doc. 8 §8.2 paso 5 y §8.5 | ref distinto; organización distinta; ninguna variable de producción usada | «Confirmado» |
+
+Los dos SQL fueron revisados: no contienen referencias a producción, `00` es de **solo lectura** (un único `SELECT`) y `01` conserva `BEGIN … ROLLBACK`, se niega a ejecutarse en una base que no esté vacía y entrega su informe mediante una excepción final que también deshace todo. Verificados en local: `00` corre sin errores, `01` aborta en la base local (no vacía) y, con la guardia retirada solo para el ensayo, devuelve `OK` ×3 y **no deja ningún objeto** (0 disparadores, 0 funciones, 0 políticas de prueba). Aviso: en el Postgres local `postgres` **no** es miembro de los propietarios de esas tablas y aun así puede crear los disparadores; el servicio alojado puede ser distinto, y por eso se prueba en staging.
+
+## 8.8 Después de crearlo
 Pásame (por el chat, sin secretos): el *ref*, la región, el plan elegido, el formato de claves y los resultados de los dos SQL. No aplico migraciones, no despliego funciones y no configuro nada hasta tus autorizaciones 8 y 9.
