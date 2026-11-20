@@ -14,6 +14,7 @@ Fecha: 2026-11-20 · Estado: **solo preparación**. No se creó ningún recurso 
 | 7 | `07_REVISION_MIGRACIONES.md` | Revisión de efectos, dependencias, funciones/disparadores, compatibilidad con datos y recuperación; clasificación de evidencia (confirmado manualmente vs verificado en remoto) |
 | 8 | `08_GUIA_CREAR_PROYECTO_STAGING.md` | Guía exacta para crear el proyecto Supabase de staging (nombre, región, plan, configuración, variables, separación, costos a confirmar) |
 | 9 | `09_EVALUACION_SMTP.md` | Evaluación de proveedores SMTP (sin contratar) |
+| 10 | `10_ACCION_13_Y_AUDITORIA_SECRETOS.md` | Alcance de la acción 13 y su estado, capas fail-closed, auditoría de secretos (historial Git, herramientas especializadas) |
 | 0 | `00_INFORME_PREPARACION.md` | **Informe de la preparación**: qué se preparó, qué se verificó, qué falta, qué requiere autorización, qué bloquea el registro público, costos |
 
 ## Herramientas preparadas (locales y seguras; ninguna se conecta a nada)
@@ -23,6 +24,7 @@ Fecha: 2026-11-20 · Estado: **solo preparación**. No se creó ningún recurso 
 - `supabase/staging/00_precheck_historial.sql` (solo lectura) y `01_prueba_permisos_triggers.sql` (con `ROLLBACK`): para ejecutar a mano en el SQL Editor de **staging** y conocer el historial real y si se pueden crear los disparadores de M-01.
 - `docs/gate2.5/env.staging.example`: plantilla de variables (sin valores).
 - `src/lib/env.ts`: soporte del entorno `staging` (HTTPS, proyecto propio, referencia declarada, nunca la de producción, sin claves privilegiadas) con pruebas; no conecta a nada.
+- `npm run staging:controles` (destino fail-closed, plan sintético, auditoría del historial), `npm run staging:sembrar` (simulacro por defecto), `npm run audit:historial`, `--destino=staging` en `auditar-aislamiento.mjs`, límite de validaciones en `validate-upload`: ver doc. 10.
 - `npm run test:escaner` y `npm run verify:security`: escáner de secretos (commit independiente) y comprobaciones de separación, ahora también con un build de staging.
 
 ## Reglas que gobiernan todo el Gate 2.5

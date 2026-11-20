@@ -2,20 +2,17 @@
 // hogar de A, ataca desde la sesión de B y desde `anon` a través de la API real (PostgREST, RPC y Storage) y demuestra que nada de A cambió
 // (huella md5 por tabla antes y después). Al terminar borra a ambos usuarios y sus archivos. Nunca toca el usuario ni los datos del propietario.
 // Uso: node scripts/auditar-aislamiento.mjs   (requiere `supabase start`)  ·  Resultado: qa/aislamiento-gate1.json
+// Staging (solo con autorización): node scripts/auditar-aislamiento.mjs --destino=staging  (variables del proceso y CONFIRMO_STAGING; ver docs/gate2.5/10_…)
 import { execFileSync } from 'node:child_process'
 import { SNAPSHOT_HISTORICO, pruebasBypass } from './lib/m01-bypass.mjs'
 import { pruebasReservasIntegridad } from './lib/m01-reservas.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { elegirDestino, resolverDestino } from './lib/destino-auditoria.mjs'
+import { estadoLocal, psqlLocal, psqlRemoto } from './lib/io-destino.mjs'
 
-const CONTENEDOR = process.env.SUPABASE_DB_CONTAINER ?? 'supabase_db_control-financero-deejota'
-const estado = Object.fromEntries(
-  execFileSync('npx', ['supabase', 'status', '-o', 'env'], { encoding: 'utf8', shell: true, stdio: ['ignore', 'pipe', 'ignore'] })
-    .split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.split('=')[0], l.slice(l.indexOf('=') + 1).replace(/^"|"$/g, '')]),
-)
-const BASE = estado.API_URL, ANON = estado.ANON_KEY, SERVICIO = estado.SERVICE_ROLE_KEY
-if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(BASE)) throw new Error(`Solo se ejecuta contra Supabase local (API_URL=${BASE}).`)
-
-const sql = (consulta) => execFileSync('docker', ['exec', CONTENEDOR, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At', '-c', consulta], { encoding: 'utf8' }).trim()
+const D = resolverDestino(elegirDestino(process.argv.slice(2)), process.env, { estadoLocal, psqlLocal, psqlRemoto })
+const BASE = D.base, ANON = D.anon, SERVICIO = D.servicio
+const sql = D.sql
 const api = async (ruta, { metodo = 'GET', token, cuerpo, cabeceras = {}, crudo } = {}) => {
   const r = await fetch(`${BASE}${ruta}`, {
     method: metodo,
@@ -326,8 +323,17 @@ try {
   // ---- Limpieza: archivos y usuarios ficticios (cascada sobre sus hogares)
   try {
     for (const ruta of rutasSubidas.filter((r) => r.includes('/'))) await fetch(`${BASE}/storage/v1/object/comprobantes/${ruta}`, { method: 'DELETE', headers: { apikey: SERVICIO, Authorization: `Bearer ${SERVICIO}` } })
-    sql(`set local session_replication_role = replica; delete from storage.objects where bucket_id='avatares' and (name like '${A?.id ?? 'x'}/%' or name like '${B?.id ?? 'x'}/%')`)
-    sql(`delete from storage.objects where bucket_id='comprobantes' and name like '${hidA ?? 'x'}/%' or name like '${hidB ?? 'x'}/%'`)
+    if (D.hospedado) {
+      // En un proyecto alojado no se borra storage.objects por SQL (está protegido): se usa la API de Storage con la clave de servicio.
+      for (const [bucket, prefijo] of [['avatares', A?.id], ['avatares', B?.id], ['comprobantes', hidA], ['comprobantes', hidB]]) {
+        if (!prefijo) continue
+        const lista = await (await fetch(`${BASE}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { apikey: SERVICIO, Authorization: `Bearer ${SERVICIO}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: prefijo, limit: 1000 }) })).json().catch(() => [])
+        for (const o of Array.isArray(lista) ? lista : []) await fetch(`${BASE}/storage/v1/object/${bucket}/${prefijo}/${o.name}`, { method: 'DELETE', headers: { apikey: SERVICIO, Authorization: `Bearer ${SERVICIO}` } })
+      }
+    } else {
+      sql(`set local session_replication_role = replica; delete from storage.objects where bucket_id='avatares' and (name like '${A?.id ?? 'x'}/%' or name like '${B?.id ?? 'x'}/%')`)
+      sql(`delete from storage.objects where bucket_id='comprobantes' and name like '${hidA ?? 'x'}/%' or name like '${hidB ?? 'x'}/%'`)
+    }
   } catch { /* se informa abajo */ }
   for (const u of [A, B]) if (u?.id) await admin(`/auth/v1/admin/users/${u.id}`, 'DELETE')
   const restos = sql(`select count(*) from auth.users where email like 'aislamiento-%-${sufijo}@example.test'`)
@@ -335,7 +341,10 @@ try {
 }
 const fallos = resultados.filter((r) => !r.ok && !r.conocido)
 const conocidos = resultados.filter((r) => !r.ok && r.conocido)
-mkdirSync('qa', { recursive: true })
-writeFileSync('qa/aislamiento-gate1.json', JSON.stringify({ fecha: new Date().toISOString(), entorno: BASE, total: resultados.length, fallos: fallos.length, conocidos: conocidos.length, resultados }, null, 2))
-console.log(`\n${resultados.length - fallos.length - conocidos.length}/${resultados.length} comprobaciones superadas · ${fallos.length} fallos · ${conocidos.length} hallazgo(s) conocido(s) · detalle en qa/aislamiento-gate1.json`)
+const salida = D.salida(new Date().toISOString().replace(/[:.]/g, '-'))
+mkdirSync(salida.slice(0, salida.lastIndexOf('/')), { recursive: true })
+// En staging se registra la referencia del proyecto, no secretos, y el commit auditado.
+const commit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() } catch { return null } })()
+writeFileSync(salida, JSON.stringify({ fecha: new Date().toISOString(), destino: D.destino, ...(D.ref ? { proyecto: D.ref } : {}), commit, entorno: BASE, total: resultados.length, fallos: fallos.length, conocidos: conocidos.length, resultados }, null, 2))
+console.log(`\n${resultados.length - fallos.length - conocidos.length}/${resultados.length} comprobaciones superadas · ${fallos.length} fallos · ${conocidos.length} hallazgo(s) conocido(s) · detalle en ${salida}`)
 process.exit(fallos.length ? 1 : 0)

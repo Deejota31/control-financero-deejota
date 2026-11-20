@@ -49,5 +49,8 @@ Las 14 acciones del doc. 5; además, **código pendiente** (acción 13): CAPTCHA
 ## 6. Costos que pueden existir (a confirmar en páginas oficiales)
 Proyecto Supabase de staging (Free o Pro, y posible cargo por segundo proyecto en la organización de producción); dominio/subdominio; SMTP; Google Cloud (puede pedir método de pago); Netlify (minutos de build); tiempo de equipo. Detalle y checklist: doc. 5 §5.2 y doc. 8 §8.6. Ninguno se ha incurrido.
 
+## 6b. Adenda (tras la aprobación de `a5817b6` y `a07c3eb`)
+Acción 13 implementada localmente salvo CAPTCHA (doc. 10); auditoría del historial de Git sin hallazgos (83 commits); decisión de organización separada y hechos de planes consultados (doc. 8 §8.5b, incluido que el límite de 2 proyectos gratuitos cuenta entre organizaciones). Verificaciones: auditoría local **333/333**, límite 429 en vivo, siembra sintética ensayada en local con datos reales intactos (134 gastos activos, S/ 10 879,52).
+
 ## 7. Estado de M-01 y Gate 3
 M-01: **cerrado localmente, NO validado remotamente.** Gate 3: **en espera.**

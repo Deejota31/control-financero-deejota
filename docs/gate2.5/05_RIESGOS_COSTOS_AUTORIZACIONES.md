@@ -55,7 +55,7 @@ Marca cada una con tu aprobación explícita; hasta entonces **no se hace ningun
 | 10 | Autorizarme a programar `purge-uploads` en staging | Tú → yo | Bajo |
 | 11 | Abrir y cerrar el registro en staging durante ventanas de prueba | Tú | Bajo (se vuelve a cerrar) |
 | 12 | Habilitar Google y, después, Facebook en staging (uno a uno) | Tú | Bajo |
-| 13 | Autorizar el desarrollo de código previo: `VITE_APP_ENV=staging`, captcha en el cliente, límite de validaciones, variante protegida de la auditoría, generador de datos sintéticos | Tú → yo | Bajo |
+| 13 | Autorizar el desarrollo de código previo: `VITE_APP_ENV=staging`, captcha en el cliente, límite de validaciones, variante protegida de la auditoría, generador de datos sintéticos. **Alcance y estado detallados en `10_ACCION_13_Y_AUDITORIA_SECRETOS.md`**: 4 de 5 implementados localmente; el CAPTCHA queda pendiente porque exige un servicio externo | Tú → yo | Bajo |
 | 14 | (Más adelante, aparte) lectura del historial de migraciones de **producción** para confirmar qué está aplicado | Tú | Solo lectura |
 **Nunca** se me deben compartir secretos por el chat; se pasan como variables de entorno del proceso o se escriben directamente en los paneles.
 

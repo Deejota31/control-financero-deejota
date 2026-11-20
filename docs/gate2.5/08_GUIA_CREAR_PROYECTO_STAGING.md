@@ -55,6 +55,14 @@ Regla: los secretos viven en el gestor de contraseñas y en variables **de proce
 6. Datos: solo sintéticos; usuarios con correos del dominio de pruebas; **ningún** dato real, ninguna exportación de producción.
 7. Al terminar: rotar contraseña de BD y claves usadas, borrar usuarios sintéticos, pausar o eliminar el proyecto.
 
+## 8.5b Hechos consultados en la documentación oficial de Supabase (2026-11-20; confirma en pantalla antes de crear)
+Fuentes: [Pricing](https://supabase.com/pricing), [pausa de proyectos gratuitos](https://supabase.com/kb/faqs/platform/free-project-pausing), [facturación](https://supabase.com/docs/guides/platform/billing-on-supabase).
+- **Límite de proyectos gratuitos: 2 activos, contados entre TODAS las organizaciones donde seas *Owner* o *Admin*** (los pausados no cuentan). Una organización aparte **no evita** el límite: si ya tienes producción y otro proyecto gratuito activo, staging gratuito no se podrá crear (habría que pausar uno o pasar a un plan de pago).
+- **Pausa:** los proyectos Free se pausan tras ~1 semana de poca actividad; Pro/Team/Enterprise no. Un staging gratuito puede estar pausado cuando lo necesites (se reactiva desde el panel).
+- Free incluye (según la página de precios): **SMTP propio**, 500 MB de base de datos por proyecto, 5 GB de salida, 50 000 usuarios activos mensuales; **sin *branching***.
+- **No verificado en esa consulta:** disponibilidad de `pg_cron`/`pg_net`/Vault en Free, copias de seguridad en Free, protección de contraseñas filtradas, costo de una organización adicional de pago y de cómputo extra. Quedan **[VERIFICAR en el panel]**; si el plan gratuito no ofrece `pg_cron`, `purge-uploads` se programa con la alternativa del doc. 2.6.
+- **Costos de crear la organización:** crear una organización en sí no debería cobrar nada (se factura por plan y por uso de cada organización), pero **confirma en el asistente de creación el plan que propone** y **no aceptes ningún plan de pago** sin decidirlo: cada organización de pago tiene su propia cuota de plan.
+
 ## 8.6 Costos que debes confirmar antes de crear (en las páginas oficiales de precios)
 - [ ] Precio y límites del **plan Free** vs **Pro** en tu organización (proyectos incluidos, pausa por inactividad, ancho de banda, almacenamiento, correos de Auth, ejecuciones de Edge Functions).
 - [ ] Si crear un segundo proyecto en la **organización actual** de producción implica cargo adicional (cómputo por proyecto) o subir de plan.

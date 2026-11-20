@@ -1,5 +1,6 @@
 import { validarArchivo, type TipoArchivo } from '../_shared/archivos.ts'
 import { md5Hex } from '../_shared/md5.ts'
+import { inicioVentana, reintentarEnSegundos, superaLimite, totalDeContentRange } from '../_shared/limites.ts'
 
 // Valida por contenido un archivo ya subido a Storage y, solo si es válido, registra la identidad EXACTA del objeto aprobado
 // (id, versión, eTag, tamaño, SHA-256 calculado aquí) en `validated_uploads`. Fail-closed: cualquier error, tiempo de espera, cambio del objeto
@@ -45,6 +46,19 @@ Deno.serve(async (req) => {
       const m = await rest(`household_members?select=household_id&user_id=eq.${usuario}&household_id=eq.${carpeta}`)
       if (!m.ok || (await m.json()).length === 0) return reply({ error: 'No permitido.' }, 403)
       hogar = carpeta
+    }
+
+    // Límite por persona (no aplica a «descartar», que no deja registro y solo libera espacio). Fail-closed: si no se puede contar, no se valida.
+    if (accion !== 'descartar') {
+      const desde = encodeURIComponent(inicioVentana(new Date()))
+      const contar = async (tabla: string, columna: string) => {
+        const r = await rest(`${tabla}?select=id&user_id=eq.${usuario}&${columna}=gte.${desde}`, { method: 'HEAD', headers: { Prefer: 'count=exact', Range: '0-0' } })
+        return r.ok || r.status === 206 ? totalDeContentRange(r.headers.get('content-range')) : Number.NaN
+      }
+      const total = (await contar('validated_uploads', 'validated_at')) + (await contar('upload_rejections', 'created_at'))
+      if (superaLimite(total)) {
+        return new Response(JSON.stringify({ error: 'Demasiadas validaciones en poco tiempo. Inténtalo más tarde.', motivo: 'limite' }), { status: 429, headers: { ...headers, 'Retry-After': String(reintentarEnSegundos()) } })
+      }
     }
 
     // Identidad del objeto ANTES y DESPUÉS de leerlo: si cambió (borrado/reemplazado durante la validación) no se aprueba nada.

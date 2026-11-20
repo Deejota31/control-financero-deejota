@@ -23,5 +23,6 @@ export async function validarSubida(bucket: 'comprobantes' | 'avatares', path: s
     const cuerpo = (await respuesta.json().catch(() => ({}))) as { mensaje?: string; motivo?: string }
     throw new ArchivoRechazado(cuerpo.mensaje ?? 'El archivo no es válido.', cuerpo.motivo ?? 'desconocido')
   }
+  if (respuesta && respuesta.status === 429) throw new Error('Subiste muchos archivos en poco tiempo. Espera un rato e inténtalo de nuevo.')
   throw error
 }
