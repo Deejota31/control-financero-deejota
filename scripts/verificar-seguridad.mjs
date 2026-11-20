@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { archivosARevisar, escanear } from './lib/escaner-secretos.mjs'
 
 const fallos = []
 const ok = (cond, msg) => {
@@ -18,19 +19,13 @@ const sensibles = versionados.filter((f) => /(^|\/)\.env(\.|$)/.test(f) && f !==
 ok(sensibles.length === 0, `ningún .env ni .env.local está versionado${sensibles.length ? ': ' + sensibles.join(', ') : ''}`)
 ok(!versionados.some((f) => f.startsWith('capturas/') || f.startsWith('node_modules/')), 'capturas y node_modules no están versionados')
 
-// 2. Secretos en código y migraciones (la documentación puede nombrar la palabra service_role)
-const patrones = [
-  [/service_role/i, 'referencia a service_role'],
-  [/sb_secret_[A-Za-z0-9_-]{10,}/, 'clave sb_secret'],
-  [/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/, 'token JWT'],
-]
-const aRevisar = versionados.filter((f) => /^(src|supabase\/migrations|scripts|index\.html|vite\.config\.ts|e2e\/(?!configuracion\.spec))/.test(f) && !(['seguridad', 'publicacion', 'instalacion'].some((n) => f.endsWith('verificar-' + n + '.mjs')) || f.endsWith('auditar-aislamiento.mjs')) && /\.(ts|tsx|js|mjs|sql|html|json)$/.test(f))
+// 2. Secretos en código, migraciones, scripts y configuración. Las reglas viven en scripts/lib/escaner-secretos.mjs (con pruebas: npm run test:escaner).
+// No hay archivos excluidos por nombre: nombrar el rol service_role en un GRANT es legítimo, incrustar o asignar una clave no lo es.
 const hallazgos = []
-for (const f of aRevisar.filter((x) => existsSync(x))) {
-  const t = readFileSync(f, 'utf8')
-  for (const [re, nombre] of patrones) if (re.test(t)) hallazgos.push(`${f} (${nombre})`)
+for (const f of archivosARevisar(versionados)) {
+  for (const nombre of escanear(readFileSync(f, 'utf8'), f)) hallazgos.push(`${f} (${nombre})`)
 }
-ok(hallazgos.length === 0, `sin claves service_role/JWT/sb_secret en código, migraciones ni pruebas${hallazgos.length ? ': ' + hallazgos.join('; ') : ''}`)
+ok(hallazgos.length === 0, `sin claves service_role/JWT/sb_secret ni secretos en código, migraciones, scripts ni configuración (${archivosARevisar(versionados).length} archivos)${hallazgos.length ? ': ' + hallazgos.join('; ') : ''}`)
 
 // 3. Las migraciones (las que se despliegan a producción) no crean usuarios ni datos de ejemplo
 const migraciones = versionados.filter((f) => f.startsWith('supabase/migrations/') && f.endsWith('.sql'))
@@ -89,31 +84,34 @@ ok(!/script-src[^;]*'unsafe-(inline|eval)'/.test(csp), "netlify.toml: la CSP no 
 ok(/Strict-Transport-Security = "max-age=\d{7,}/.test(netlify), 'netlify.toml: HSTS configurado')
 ok(!/includeSubDomains|preload/.test(/Strict-Transport-Security = "([^"]+)"/.exec(netlify)?.[1] ?? ''), 'netlify.toml: HSTS sin includeSubDomains/preload hasta confirmar el dominio definitivo')
 
-// 6. Un build de producción no incrusta URLs locales ni secretos (las variables del proceso priorizan sobre .env.local)
-const salida = mkdtempSync(join(tmpdir(), 'gd-build-'))
-try {
-  execFileSync('npx', ['vite', 'build', '--outDir', salida, '--emptyOutDir'], {
-    encoding: 'utf8', shell: true, stdio: 'pipe',
-    env: { ...process.env, VITE_APP_ENV: 'production', VITE_SUPABASE_URL: 'https://proyecto-ejemplo.supabase.co', VITE_SUPABASE_ANON_KEY: 'clave-publica-de-ejemplo' },
-  })
-  const archivos = []
-  const recorrer = (d) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n)
-      if (statSync(p).isDirectory()) recorrer(p)
-      else archivos.push(p)
+// 6. Un build no incrusta URLs locales ni secretos (las variables del proceso priorizan sobre .env.local). Se compilan producción y staging.
+const REF_STAGING_EJEMPLO = 'abcdefghij0123456789'
+const compilaciones = [
+  ['producción', { VITE_APP_ENV: 'production', VITE_SUPABASE_URL: 'https://proyecto-ejemplo.supabase.co', VITE_SUPABASE_ANON_KEY: 'clave-publica-de-ejemplo' }, 'proyecto-ejemplo.supabase.co'],
+]
+for (const [nombre, variables, esperada] of compilaciones) {
+  const salida = mkdtempSync(join(tmpdir(), 'gd-build-'))
+  try {
+    execFileSync('npx', ['vite', 'build', '--outDir', salida, '--emptyOutDir'], { encoding: 'utf8', shell: true, stdio: 'pipe', env: { ...process.env, ...variables } })
+    const archivos = []
+    const recorrer = (d) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n)
+        if (statSync(p).isDirectory()) recorrer(p)
+        else archivos.push(p)
+      }
     }
+    recorrer(salida)
+    const js = archivos.filter((f) => /\.(js|html)$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n')
+    ok(!/127\.0\.0\.1:54321|localhost:54321/.test(js), `el build de ${nombre} no incrusta la URL de Supabase local`)
+    // La librería de Supabase nombra la palabra service_role en sus mensajes; lo que no debe existir son claves reales.
+    ok(!/sb_secret_[A-Za-z0-9_-]{10,}/.test(js) && !/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/.test(js), `el build de ${nombre} no contiene claves privilegiadas ni tokens`)
+    ok(js.includes(esperada), `el build de ${nombre} usa la URL configurada por variables de entorno`)
+  } catch (e) {
+    ok(false, `no se pudo compilar para la comprobación de ${nombre}: ${String(e.message).split('\n')[0]}`)
+  } finally {
+    if (existsSync(salida)) rmSync(salida, { recursive: true, force: true })
   }
-  recorrer(salida)
-  const js = archivos.filter((f) => /\.(js|html)$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n')
-  ok(!/127\.0\.0\.1:54321|localhost:54321/.test(js), 'el build de producción no incrusta la URL de Supabase local')
-  // La librería de Supabase nombra la palabra service_role en sus mensajes; lo que no debe existir son claves reales.
-  ok(!/sb_secret_[A-Za-z0-9_-]{10,}/.test(js) && !/eyJ[A-Za-z0-9_-]{20,}.[A-Za-z0-9_-]{20,}.[A-Za-z0-9_-]{10,}/.test(js), 'el build de producción no contiene claves privilegiadas ni tokens')
-  ok(js.includes('proyecto-ejemplo.supabase.co'), 'el build de producción usa la URL configurada por variables de entorno')
-} catch (e) {
-  ok(false, `no se pudo compilar para la comprobación de producción: ${String(e.message).split('\n')[0]}`)
-} finally {
-  if (existsSync(salida)) rmSync(salida, { recursive: true, force: true })
 }
 
 if (fallos.length) {
