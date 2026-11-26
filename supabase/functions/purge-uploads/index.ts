@@ -8,14 +8,14 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply({ error: 'Método no permitido.' }, 405)
   const url = Deno.env.get('SUPABASE_URL')!, secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   const enviado = (req.headers.get('authorization') ?? '').replace(/^Bearer /, '')
-  // Comparación de longitud constante (sin cortocircuito) con la clave de servicio.
-  let diff = enviado.length ^ secret.length
-  for (let i = 0; i < secret.length; i++) diff |= (enviado.charCodeAt(i) || 0) ^ secret.charCodeAt(i)
-  if (diff !== 0) return reply({ error: 'No permitido.' }, 403)
+  if (!enviado) return reply({ error: 'No permitido.' }, 403)
   try {
     const { horas = 24, dias = 7 } = await req.json().catch(() => ({}))
     const h = { apikey: secret, authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }
-    const lista = await fetch(`${url}/rest/v1/rpc/listar_subidas_abandonadas`, { method: 'POST', headers: h, body: JSON.stringify({ p_horas: Number(horas) }), signal: AbortSignal.timeout(15000) })
+    // La autorización la decide la BASE: solo quien puede ejecutar esta función reservada a service_role (clave secreta nueva o service_role clásica)
+    // puede lanzar el mantenimiento. No se comparan cadenas, así que funciona con ambos formatos de clave y no admite la clave pública ni sesiones.
+    const lista = await fetch(`${url}/rest/v1/rpc/listar_subidas_abandonadas`, { method: 'POST', headers: { apikey: enviado, authorization: `Bearer ${enviado}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_horas: Number(horas) }), signal: AbortSignal.timeout(15000) })
+    if ([401, 403, 404].includes(lista.status)) return reply({ error: 'No permitido.' }, 403)
     if (!lista.ok) return reply({ error: 'No se pudo listar.' }, 500)
     let eliminadas = 0
     for (const o of (await lista.json()) as { bucket: string; path: string }[]) {

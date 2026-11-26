@@ -16,10 +16,13 @@ export async function pruebasReservasIntegridad(c) {
   const existe = (ruta) => sql("select count(*) from storage.objects where bucket_id='comprobantes' and name='" + ruta + "'") === '1'
   const reserva = (ruta) => sql("select coalesce((select reason from public.path_reservations where bucket='comprobantes' and path='" + ruta + "'),'-')")
   const dl = async (user, ruta) => {
-    const d = await fetch(BASE + '/storage/v1/object/authenticated/comprobantes/' + ruta, { headers: { apikey: ANON, Authorization: 'Bearer ' + user.token } })
+    // Storage alojado guarda en su CDN la respuesta por sesión: para comprobar la AUTORIZACIÓN del servidor se descarga sin caché (cacheNonce).
+    // La aplicación abre archivos con enlaces firmados nuevos, que sí se autorizan en cada firma.
+    const d = await fetch(BASE + '/storage/v1/object/authenticated/comprobantes/' + ruta + '?cacheNonce=' + crypto.randomUUID(), { headers: { apikey: ANON, Authorization: 'Bearer ' + user.token } })
     return { estado: d.status, buf: d.status === 200 ? Buffer.from(await d.arrayBuffer()) : null }
   }
-  const purga = (token, cuerpo) => api('/functions/v1/purge-uploads', { metodo: 'POST', token, cuerpo })
+  // Con las claves nuevas, apikey y Authorization deben coincidir cuando se usa la clave de servicio.
+  const purga = (token, cuerpo) => api('/functions/v1/purge-uploads', { metodo: 'POST', token, cuerpo, cabeceras: token === SERVICIO ? { apikey: SERVICIO } : {} })
   const sha256 = (b) => createHash('sha256').update(b).digest('hex')
 
   // ---- Reservas: unicidad por clave primaria, subidas concurrentes y borrado

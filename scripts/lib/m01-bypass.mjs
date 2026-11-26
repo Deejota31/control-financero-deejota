@@ -21,7 +21,9 @@ export async function pruebasBypass(c) {
   }
   const validar = (user, ruta) => api('/functions/v1/validate-upload', { metodo: 'POST', token: user.token, cuerpo: { bucket: 'comprobantes', path: ruta } })
   const leer = async (user, ruta) => {
-    const d = await fetch(BASE + '/storage/v1/object/authenticated/comprobantes/' + ruta, { headers: { apikey: ANON, Authorization: 'Bearer ' + user.token } })
+    // Storage alojado guarda en su CDN la respuesta por sesión: para comprobar la AUTORIZACIÓN del servidor se descarga sin caché (cacheNonce).
+    // La aplicación abre archivos con enlaces firmados nuevos, que sí se autorizan en cada firma.
+    const d = await fetch(BASE + '/storage/v1/object/authenticated/comprobantes/' + ruta + '?cacheNonce=' + crypto.randomUUID(), { headers: { apikey: ANON, Authorization: 'Bearer ' + user.token } })
     return { estado: d.status, cuerpo: d.status === 200 ? await d.text() : '' }
   }
 
@@ -76,6 +78,8 @@ export async function pruebasBypass(c) {
   const antesQ = (await leer(A, rQ)).estado
   const vQ = await validar(A, rQ)
   comprobar('BYP3-cuarentena', 'un histórico que no es un archivo válido NO se elimina: queda en cuarentena y deja de servirse', antesQ === 200 && vQ.estado === 422 && existe(rQ) && (await leer(A, rQ)).estado >= 400 && sql("select review_status from public.legacy_receipts where path='" + rQ + "'") === 'rejected', antesQ + '/' + vQ.estado)
+  const firmaQ = await api('/storage/v1/object/sign/comprobantes/' + rQ, { metodo: 'POST', token: A.token, cuerpo: { expiresIn: 60 } })
+  comprobar('BYP3-cuarentena-firma', 'no se puede firmar un enlace (la vía que usa la aplicación) para un archivo en cuarentena', firmaQ.estado >= 400, String(firmaQ.estado))
   const hist = await rpc(A, 'listar_comprobantes_historicos', {})
   comprobar('BYP3-listado', 'el hogar puede listar sus históricos para revisarlos y B solo ve los suyos', hist.estado === 200 && hist.json.every((f) => f.path.startsWith(hidA)) && (await rpc(B, 'listar_comprobantes_historicos', {})).json.length === 0)
   const nuevoARutaHist = await rpc(B, 'create_expense', { p: { description: 'Usar ruta ajena', amount: 1, expense_date: hoy, ambito_id: ambB, categoria_id: catB, payment_method_id: medB, expense_type: 'variable', is_recurring: false, receipt_path: rH }, p_key: crypto.randomUUID() })
