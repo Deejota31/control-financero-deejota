@@ -6,6 +6,9 @@ import { AuthProvider } from '@/features/auth/AuthProvider'
 import { CallbackPage } from '@/features/auth/CallbackPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RecoverPage } from '@/features/auth/RecoverPage'
+import { registroDisponible } from '@/features/auth/captcha'
+import { RegisterPage } from '@/features/auth/RegisterPage'
+import { env } from '@/lib/supabase'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { PublicOnly, RequireAuth, RequireOnboarding } from '@/features/auth/RouteGuards'
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
@@ -39,6 +42,7 @@ export function App() {
               <Route element={<PublicOnly />}>
                 <Route path="/acceso" element={<LoginPage />} />
                 <Route path="/recuperar" element={<RecoverPage />} />
+                {registroDisponible(env.appEnv) && <Route path="/registro" element={<RegisterPage />} />}
               </Route>
               <Route path="/restablecer" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<CallbackPage />} />

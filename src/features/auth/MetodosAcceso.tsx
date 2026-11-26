@@ -15,6 +15,7 @@ import { useAuth } from './AuthProvider'
 import { evaluarMetodos } from './politicaAcceso'
 import { NOMBRES_PROVEEDOR, proveedoresHabilitados, vincularOAuth, type IdProveedor } from './oauth'
 import { PasswordForm } from './PasswordForm'
+import { useCaptcha } from './useCaptcha'
 
 const LOGOS: Record<IdProveedor, ComponentType<{ className?: string }>> = { google: GoogleLogo, facebook: FacebookLogo }
 
@@ -35,6 +36,7 @@ export function MetodosAcceso() {
   const [error, setError] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
   const [ultimoInicio, setUltimoInicio] = useState<string | null>(null)
+  const captcha = useCaptcha()
 
   const identidades = useQuery({
     queryKey: ['identidades', user?.id ?? null],
@@ -96,7 +98,8 @@ export function MetodosAcceso() {
     if (!pendiente || !user?.email) return
     setError(null)
     setTrabajando(true)
-    const { data, error: e } = await supabase.auth.signInWithPassword({ email: user.email, password: clave })
+    const { data, error: e } = await supabase.auth.signInWithPassword({ email: user.email, password: clave, options: { captchaToken: captcha.token } })
+    captcha.reiniciar()
     setTrabajando(false)
     if (e) return setError('La contraseña no es correcta.')
     setClave('')
@@ -149,7 +152,8 @@ export function MetodosAcceso() {
           {estado.confirmaConContrasena ? (
             <>
               <Field label="Tu contraseña actual">{(p) => <PasswordInput {...p} icono={KeyRound} autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} />}</Field>
-              <div className="flex gap-2"><Button type="submit" loading={trabajando} disabled={!clave}>Confirmar</Button><Button variant="ghost" onClick={() => { setPendiente(null); setClave('') }}>Cancelar</Button></div>
+              {captcha.widget}
+              <div className="flex gap-2"><Button type="submit" loading={trabajando} disabled={!clave || !captcha.listo}>Confirmar</Button><Button variant="ghost" onClick={() => { setPendiente(null); setClave('') }}>Cancelar</Button></div>
             </>
           ) : (
             <>

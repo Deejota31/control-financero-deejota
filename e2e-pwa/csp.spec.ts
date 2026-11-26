@@ -31,7 +31,8 @@ test.describe('Cabeceras de seguridad (netlify.toml)', () => {
   test.use({ serviceWorkers: 'block', baseURL: `http://127.0.0.1:${PUERTO_PROXY}` })
   test('declara CSP restrictiva, HSTS, nosniff, frame-ancestors y política de referencia', () => {
     expect(csp).toContain("default-src 'self'")
-    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;") // único origen externo: la verificación anti-bots
+    expect(csp).toContain('frame-src https://challenges.cloudflare.com;')
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/)
     expect(csp).toContain("object-src 'none'")
     expect(csp).toContain("frame-ancestors 'none'")

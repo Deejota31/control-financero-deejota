@@ -8,10 +8,12 @@ import { Field, Input } from '@/components/ui/Field'
 import { env, supabase } from '@/lib/supabase'
 import { AuthShell } from './AuthShell'
 import { recoverSchema, type RecoverValues } from './schemas'
+import { useCaptcha } from './useCaptcha'
 
 export function RecoverPage() {
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const captcha = useCaptcha()
   const {
     register,
     handleSubmit,
@@ -21,9 +23,10 @@ export function RecoverPage() {
   const onSubmit = handleSubmit(async ({ email }) => {
     setError(null)
     try {
-      const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/restablecer` })
+      const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/restablecer`, captchaToken: captcha.token })
+      captcha.reiniciar()
       // Respuesta neutra: no revela si el correo existe.
-      if (err && err.status !== 400 && err.code !== 'user_not_found') {
+      if (err && (err.code === 'captcha_failed' || (err.status !== 400 && err.code !== 'user_not_found'))) {
         setError(err.status === 429 ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' : 'No se pudo enviar el enlace. Inténtalo de nuevo.')
         return
       }
@@ -50,7 +53,8 @@ export function RecoverPage() {
           <Field label="Correo" error={errors.email?.message}>
             {(p) => <Input {...p} type="email" autoComplete="email" {...register('email')} />}
           </Field>
-          <Button type="submit" loading={isSubmitting}>
+          {captcha.widget}
+          <Button type="submit" loading={isSubmitting} disabled={!captcha.listo}>
             {isSubmitting ? 'Enviando…' : 'Enviar enlace'}
           </Button>
         </form>

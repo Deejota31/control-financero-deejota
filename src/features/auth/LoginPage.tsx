@@ -14,7 +14,9 @@ import { AccesoSocial } from './AccesoSocial'
 import { iniciarOAuth, proveedoresHabilitados, type IdProveedor } from './oauth'
 import { useAuth } from './AuthProvider'
 import { AuthShell } from './AuthShell'
+import { registroDisponible } from './captcha'
 import { loginSchema, type LoginValues } from './schemas'
+import { useCaptcha } from './useCaptcha'
 
 export function LoginPage() {
   const { signIn } = useAuth()
@@ -30,10 +32,12 @@ export function LoginPage() {
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
 
   const proveedores = useMemo(() => proveedoresHabilitados(), [])
+  const captcha = useCaptcha()
   const [ocupado, setOcupado] = useState<IdProveedor | null>(null)
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setFormError(null)
-    const { error, kind } = await signIn(email, password)
+    const { error, kind } = await (captcha.token ? signIn(email, password, captcha.token) : signIn(email, password))
+    captcha.reiniciar()
     if (error) {
       setFormError({ message: error, kind })
       return
@@ -70,10 +74,14 @@ export function LoginPage() {
             ¿Olvidaste tu contraseña?
           </Link>
         </div>
-        <Button type="submit" variant="marca" loading={isSubmitting} className="h-[3.25rem] w-full rounded-xl text-[15px]">
+        {captcha.widget}
+        <Button type="submit" variant="marca" loading={isSubmitting} disabled={!captcha.listo} className="h-[3.25rem] w-full rounded-xl text-[15px]">
           {isSubmitting ? 'Iniciando sesión…' : <>Iniciar sesión <ArrowRight className="size-4" aria-hidden="true" /></>}
         </Button>
       </form>
+      {registroDisponible(env.appEnv) && (
+        <p className="text-center text-sm">¿No tienes cuenta? <Link to="/registro" className="font-medium underline underline-offset-4">Crear cuenta</Link></p>
+      )}
       <AccesoSocial
         disponibles={proveedores}
         ocupado={ocupado}

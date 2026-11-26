@@ -9,6 +9,7 @@ import { Field, Input } from '@/components/ui/Field'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useCaptcha } from '@/features/auth/useCaptcha'
 import { usePerfil } from '@/features/perfil/usePerfil'
 import { supabase } from '@/lib/supabase'
 import { FRASE_ELIMINAR, eliminarCuenta, useEliminacionHabilitada } from './derechos'
@@ -44,7 +45,8 @@ function DialogoEliminar({ onCerrar }: { onCerrar: () => void }) {
   const [frase, setFrase] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
-  const listo = frase === FRASE_ELIMINAR && (!conContrasena || clave.length > 0)
+  const captcha = useCaptcha()
+  const listo = frase === FRASE_ELIMINAR && (!conContrasena || (clave.length > 0 && captcha.listo))
 
   async function confirmar() {
     if (!listo || trabajando) return
@@ -52,7 +54,8 @@ function DialogoEliminar({ onCerrar }: { onCerrar: () => void }) {
     setTrabajando(true)
     try {
       if (conContrasena && user?.email) {
-        const { error: e } = await supabase.auth.signInWithPassword({ email: user.email, password: clave })
+        const { error: e } = await supabase.auth.signInWithPassword({ email: user.email, password: clave, options: { captchaToken: captcha.token } })
+        captcha.reiniciar()
         if (e) return setError('La contraseña no es correcta.')
       }
       const r = await eliminarCuenta(frase)
@@ -75,6 +78,7 @@ function DialogoEliminar({ onCerrar }: { onCerrar: () => void }) {
         ) : (
           <p className="text-sm text-muted">Tu cuenta no tiene contraseña: para confirmar que eres tú, cierra sesión, vuelve a entrar con tu proveedor y repite este paso antes de 10 minutos.</p>
         )}
+        {conContrasena && captcha.widget}
         <Field label={`Escribe ${FRASE_ELIMINAR} para confirmar`}>{(p) => <Input {...p} autoComplete="off" value={frase} onChange={(e) => setFrase(e.target.value)} />}</Field>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">

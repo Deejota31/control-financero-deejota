@@ -25,3 +25,6 @@ export const newPasswordSchema = z
   })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Las contraseñas no coinciden.' })
 export type NewPasswordValues = z.infer<typeof newPasswordSchema>
+
+export const registroSchema = newPasswordSchema.safeExtend({ email: recoverSchema.shape.email })
+export type RegistroValues = z.infer<typeof registroSchema>
