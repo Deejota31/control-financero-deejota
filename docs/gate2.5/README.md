@@ -14,6 +14,8 @@ Fecha: 2026-11-20 · Estado: **solo preparación**. No se creó ningún recurso 
 | 7 | `07_REVISION_MIGRACIONES.md` | Revisión de efectos, dependencias, funciones/disparadores, compatibilidad con datos y recuperación; clasificación de evidencia (confirmado manualmente vs verificado en remoto) |
 | 8 | `08_GUIA_CREAR_PROYECTO_STAGING.md` | Guía exacta para crear el proyecto Supabase de staging (nombre, región, plan, configuración, variables, separación, costos a confirmar) |
 | 9 | `09_EVALUACION_SMTP.md` | Evaluación de proveedores SMTP (sin contratar) |
+| 13 | `13_INFORME_P0.md` | **Informe de cierre de P0**: sin hallazgos bloqueantes; riesgos abiertos y recomendación para P1 |
+| 12 | `12_PLAN_APLICACION_CONTROLADA.md` (§0b estado de P0, §7.5 evidencia del método de lotes, §8b ficha por lote) | **Plan de aplicación controlada de las 36 migraciones en staging** (lotes, puntos de autorización P0–P12, comandos, pre/postchecks, recuperación, funciones, límite, disparadores, sintéticos, limpieza, criterios de parada) |
 | 11 | `11_CAPTCHA_Y_USUARIOS_DE_PRUEBA.md` | Comparación de CAPTCHA (Turnstile/hCaptcha) con Supabase y la CSP; estrategia de usuarios ficticios y compatibilidad de gancho/disparador con las pruebas administrativas |
 | 10 | `10_ACCION_13_Y_AUDITORIA_SECRETOS.md` | Alcance de la acción 13 y su estado, capas fail-closed, auditoría de secretos (historial Git, herramientas especializadas) |
 | 0 | `00_INFORME_PREPARACION.md` | **Informe de la preparación**: qué se preparó, qué se verificó, qué falta, qué requiere autorización, qué bloquea el registro público, costos |

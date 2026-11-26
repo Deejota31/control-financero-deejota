@@ -17,10 +17,11 @@ export function elegirDestino(argv) {
  * @param {'local'|'staging'} destino
  * @param {Record<string, string|undefined>} env  variables del proceso
  * @param {{ estadoLocal: () => Record<string,string>, psqlLocal: (consulta: string) => string, psqlRemoto: (urlBd: string, consulta: string) => string }} io
+ * @param {{ sinClaveDeServicio?: boolean }} opciones  Para pasos de SOLO LECTURA (P0): no se exige ni se maneja la clave privilegiada (mínimo privilegio).
  */
-export function resolverDestino(destino, env, io) {
+export function resolverDestino(destino, env, io, { sinClaveDeServicio = false } = {}) {
   if (destino === 'staging') {
-    const faltan = VARIABLES_STAGING.filter((v) => !env[v])
+    const faltan = VARIABLES_STAGING.filter((v) => !env[v] && !(sinClaveDeServicio && v === 'STAGING_SERVICE_KEY'))
     if (faltan.length) throw new ErrorDeGuardia(`Faltan variables del proceso para staging: ${faltan.join(', ')}.`)
     const referencias = env.STAGING_REF.split(',').map((x) => x.trim()).filter(Boolean)
     const ref = exigirStaging(env.STAGING_API_URL, { referenciasAutorizadas: referencias })
@@ -29,7 +30,7 @@ export function resolverDestino(destino, env, io) {
     const bd = env.STAGING_DB_URL
     if (!bd.includes(ref)) throw new ErrorDeGuardia('STAGING_DB_URL no corresponde al proyecto de STAGING_API_URL.')
     return {
-      destino, base: env.STAGING_API_URL.replace(/\/$/, ''), anon: env.STAGING_ANON_KEY, servicio: env.STAGING_SERVICE_KEY, ref,
+      destino, base: env.STAGING_API_URL.replace(/\/$/, ''), anon: env.STAGING_ANON_KEY, servicio: sinClaveDeServicio ? undefined : env.STAGING_SERVICE_KEY, ref,
       sql: (consulta) => io.psqlRemoto(bd, consulta), salida: (marca) => `qa/staging/aislamiento-${marca}.json`, hospedado: true,
     }
   }

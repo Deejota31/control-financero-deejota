@@ -55,5 +55,8 @@ Acción 13 implementada localmente salvo CAPTCHA (doc. 10); auditoría del histo
 ## 6c. Adenda (tras la aprobación de `bf5f56a`)
 Revisión del límite de validaciones: la primera versión no resistía concurrencia y se **rediseñó** como decisión atómica en la base (migración `…120000004`, 36 migraciones en total); 13 pruebas adversariales + 18 pgTAP + 5 unitarias. Prechecks reescritos (una consulta de solo lectura; el de permisos con guardia de base vacía, ROLLBACK e informe por excepción) y ensayados en local. Comparación de CAPTCHA y estrategia de usuarios de prueba en el doc. 11. Guía para obtener/verificar los datos de staging en el doc. 8 §8.7. Nada remoto.
 
+## 6d. Adenda (prechecks favorables)
+`00` y `01` ejecutados por la persona responsable en `deejota-staging`: proyecto vacío; `pg_cron` y `pg_net` disponibles; los tres permisos de plataforma concedidos (R-01 y R-02 levantados en cuanto a permisos; M-01 sigue sin validar en remoto). Resultados en `ANEXO_RESULTADOS_STAGING.md`. Plan de aplicación controlada de las 36 migraciones: `12_PLAN_APLICACION_CONTROLADA.md` (solo plan; nada ejecutado).
+
 ## 7. Estado de M-01 y Gate 3
 M-01: **cerrado localmente, NO validado remotamente.** Gate 3: **en espera.**

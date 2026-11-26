@@ -47,7 +47,7 @@
 Regla: los secretos viven en el gestor de contraseñas y en variables **de proceso** de la sesión; nunca en `.env*` versionados, capturas, chat ni historial (`HISTCONTROL=ignorespace` o PowerShell sin transcripción).
 
 ## 8.5 Separación de producción y restricciones de acceso
-1. **No uses `supabase link` en esta carpeta** del repositorio (guarda el destino en `supabase/.temp/`, ignorado por Git pero compartido por todos los comandos). Usa destino explícito cada vez: `supabase db push --db-url "$STAGING_DB_URL"` y `supabase functions deploy <f> --project-ref <REF-STAGING>`.
+1. **El repositorio YA está enlazado al proyecto de producción** (`supabase/.temp/project-ref`, desde el 2026-11-18; hallazgo de P0). **No enlaces staging** (`supabase link`) y no lances comandos de la CLI desde la raíz del repo sin destino explícito: ver doc. 12 §10. (Antes, esta guía decía: no uses `supabase link` en esta carpeta (guarda el destino en `supabase/.temp/`, ignorado por Git pero compartido por todos los comandos). Usa destino explícito cada vez: `supabase db push --db-url "$STAGING_DB_URL"` y `supabase functions deploy <f> --project-ref <REF-STAGING>`.
 2. Antes de cada comando con efectos remotos: `node scripts/staging/verificar-entorno.mjs <archivo>` y, en los scripts propios, `exigirStaging` + `CONFIRMO_STAGING` (rechazan la referencia de producción siempre).
 3. La app de staging se niega a arrancar si su URL no coincide con `VITE_EXPECTED_SUPABASE_REF` o si apunta a producción (`src/lib/env.ts`, pruebas incluidas).
 4. Claves, dominios, aplicaciones de Google/Meta, SMTP y *redirect URLs* **propios** (doc. 1, matriz). Nada se copia de producción.
