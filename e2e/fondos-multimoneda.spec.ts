@@ -118,6 +118,11 @@ test.describe('Fondos multimoneda', () => {
     const fila = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: nombre, exact: true }) })
     await expect(fila).toContainText('US$ 30.00')
     expect(sqlLocal(`select currency from public.funds where name = '${nombre}' and household_id = ${HID}`)).toBe('USD')
+    // El detalle del fondo muestra lo descontado en dólares (US$ 10), nunca el importe contable en soles rotulado como dólares.
+    await fila.getByRole('button', { name: 'Ver gastos' }).click()
+    const detalle = page.getByRole('dialog', { name: new RegExp(`Gastos imputados · ${nombre}`) })
+    await expect(detalle.getByRole('listitem').filter({ hasText: 'Gasto USD fijo' }).first()).toContainText('US$ 10.00')
+    await expect(detalle).not.toContainText('US$ 35.00')
   })
 
   test('guardar un fondo USD como plantilla conserva moneda, importe nominal y cobertura cruzada', async ({ page }) => {
