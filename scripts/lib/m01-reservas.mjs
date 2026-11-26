@@ -98,7 +98,7 @@ export async function pruebasReservasIntegridad(c) {
   sql("insert into public.path_reservations(bucket,path,object_id,reason) select 'comprobantes', path, object_id, 'legacy' from public.legacy_receipts where path='" + rCuar + "' on conflict do nothing")
   const vCuar = await valida(A, rCuar)
   const firmaCuar = await api('/storage/v1/object/sign/comprobantes/' + rCuar, { metodo: 'POST', token: A.token, cuerpo: { expiresIn: 60 } })
-  comprobar('CUAR-bloqueo', 'en cuarentena: sin descarga normal ni URL firmada nueva, y el archivo no se elimina', vCuar.estado === 422 && (await dl(A, rCuar)).estado >= 400 && firmaCuar.estado >= 400 && existe(rCuar), vCuar.estado + '/' + firmaCuar.estado)
+  comprobar('CUAR-bloqueo', 'en cuarentena: sin descarga normal ni URL firmada nueva, y el archivo no se elimina', vCuar.estado === 422 && (await dl(A, rCuar)).estado >= 400 && firmaCuar.estado >= 400 && existe(rCuar + '.cuarentena') && !existe(rCuar) && (await dl(A, rCuar + '.cuarentena')).estado >= 400, vCuar.estado + '/' + firmaCuar.estado)
   const sale1 = await api('/rest/v1/legacy_receipts?path=eq.' + encodeURIComponent(rCuar), { metodo: 'PATCH', token: A.token, cuerpo: { review_status: 'validated' }, cabeceras: { Prefer: 'return=representation' } })
   const sale2 = await api('/rest/v1/legacy_receipts?path=eq.' + encodeURIComponent(rCuar), { metodo: 'DELETE', token: A.token, cabeceras: { Prefer: 'return=representation' } })
   comprobar('CUAR-no-se-sale', 'el dueño no puede sacar el archivo de cuarentena modificando o borrando su registro', sale1.estado >= 400 && sale2.estado >= 400 && sql("select review_status from public.legacy_receipts where path='" + rCuar + "'") === 'rejected', sale1.estado + '/' + sale2.estado)
@@ -108,5 +108,13 @@ export async function pruebasReservasIntegridad(c) {
   await valida(A, rNuevo)
   const rec = await rpc(A, 'update_expense', { p_id: idG, p: { receipt_path: rNuevo } })
   comprobar('CUAR-recuperacion', 'recuperación controlada: subir y validar uno nuevo y sustituir la referencia, sin cambiar importes', rec.estado === 200 && sql("select receipt_path from public.expenses where id='" + idG + "'") === rNuevo && Number(sql("select amount from public.expenses where id='" + idG + "'")) === 77, rec.estado + ' ' + rec.texto.slice(0, 100))
-  comprobar('CUAR-antiguo-conservado', 'el archivo en cuarentena sigue guardado para revisión y su ruta reservada', existe(rCuar) && reserva(rCuar) === 'legacy')
+  comprobar('CUAR-antiguo-conservado', 'el archivo en cuarentena sigue guardado para revisión y su ruta reservada', existe(rCuar + '.cuarentena') && reserva(rCuar) === 'legacy')
+
+  // Cuarentena marcada sin mover (p. ej. el movimiento falló): el mantenimiento la saca de su ruta original
+  const rPend = nueva(hidA)
+  await sube(A, rPend, pdf)
+  sql("insert into public.legacy_receipts (object_id, path, object_version, etag, size_bytes, household_id, review_status) select o.id, o.name, coalesce(o.version, ''), coalesce(o.metadata ->> 'eTag', ''), (o.metadata ->> 'size')::bigint, '" + hidA + "', 'rejected' from storage.objects o where o.bucket_id = 'comprobantes' and o.name = '" + rPend + "'")
+  const cuarSinPermiso = await rpc(A, 'listar_cuarentena_pendiente', {})
+  const mantCuar = await purga(SERVICIO, {})
+  comprobar('CUAR-mantenimiento', 'el mantenimiento mueve las cuarentenas pendientes sin borrarlas; el cliente no puede consultarlas', cuarSinPermiso.estado >= 400 && mantCuar.estado === 200 && !existe(rPend) && existe(rPend + '.cuarentena') && (await dl(A, rPend + '.cuarentena')).estado >= 400, cuarSinPermiso.estado + '/' + mantCuar.estado)
 }

@@ -77,7 +77,7 @@ export async function pruebasBypass(c) {
   sql(SNAPSHOT_HISTORICO(rQ))
   const antesQ = (await leer(A, rQ)).estado
   const vQ = await validar(A, rQ)
-  comprobar('BYP3-cuarentena', 'un histórico que no es un archivo válido NO se elimina: queda en cuarentena y deja de servirse', antesQ === 200 && vQ.estado === 422 && existe(rQ) && (await leer(A, rQ)).estado >= 400 && sql("select review_status from public.legacy_receipts where path='" + rQ + "'") === 'rejected', antesQ + '/' + vQ.estado)
+  comprobar('BYP3-cuarentena', 'un histórico que no es un archivo válido NO se elimina: queda en cuarentena y deja de servirse', antesQ === 200 && vQ.estado === 422 && !existe(rQ) && existe(rQ + '.cuarentena') && (await leer(A, rQ)).estado >= 400 && (await leer(A, rQ + '.cuarentena')).estado >= 400 && sql("select review_status from public.legacy_receipts where path='" + rQ + "'") === 'rejected', antesQ + '/' + vQ.estado)
   const firmaQ = await api('/storage/v1/object/sign/comprobantes/' + rQ, { metodo: 'POST', token: A.token, cuerpo: { expiresIn: 60 } })
   comprobar('BYP3-cuarentena-firma', 'no se puede firmar un enlace (la vía que usa la aplicación) para un archivo en cuarentena', firmaQ.estado >= 400, String(firmaQ.estado))
   const hist = await rpc(A, 'listar_comprobantes_historicos', {})

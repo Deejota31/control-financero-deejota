@@ -13,6 +13,7 @@ $permitidos = @{
   'limite'                 = @{ ruta = 'scripts/probar-limite-validaciones.mjs'; conToken = $false }
   'auditoria'              = @{ ruta = 'scripts/auditar-aislamiento.mjs'; conToken = $false }
   'e2e-staging'            = @{ ruta = 'scripts/staging/e2e-staging.mjs'; conToken = $false }
+  'probar-cache'           = @{ ruta = 'scripts/staging/probar-cache.mjs'; conToken = $false }
 }
 if (-not $permitidos.ContainsKey($Nombre)) { Write-Host "DENEGADO: '$Nombre' no esta en la lista." -ForegroundColor Red; exit 2 }
 $archivo = Join-Path $env:LOCALAPPDATA 'deejota-staging\credenciales.xml'

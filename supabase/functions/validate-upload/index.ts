@@ -1,4 +1,5 @@
 import { validarArchivo, type TipoArchivo } from '../_shared/archivos.ts'
+import { moverACuarentena } from '../_shared/cuarentena.ts'
 import { md5Hex } from '../_shared/md5.ts'
 import { MAX_POR_VENTANA, VENTANA_SEG, interpretarDecision, tipoDeAccion } from '../_shared/limites.ts'
 
@@ -6,7 +7,8 @@ import { MAX_POR_VENTANA, VENTANA_SEG, interpretarDecision, tipoDeAccion } from 
 // (id, versión, eTag, tamaño, SHA-256 calculado aquí) en `validated_uploads`. Fail-closed: cualquier error, tiempo de espera, cambio del objeto
 // durante la validación o fallo al registrar deja el archivo SIN aprobar (no se puede descargar ni adjuntar). Es idempotente.
 //   comprobantes → {hogar}/…  (el usuario debe pertenecer al hogar) · avatares → {usuario}/…
-// Un archivo inválido se ELIMINA y deja un registro de rechazo; un comprobante histórico (legacy_receipts) inválido NO se elimina: se pone en cuarentena.
+// Un archivo inválido se ELIMINA y deja un registro de rechazo; un comprobante histórico (legacy_receipts) inválido NO se elimina: se pone en cuarentena
+// (se bloquea en la base y se mueve a otra ruta, para que tampoco lo sirva ninguna copia en caché).
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
 
@@ -103,7 +105,10 @@ Deno.serve(async (req) => {
     const veredicto = validarArchivo(bytes, declarado, path, cfg.max, cfg.tipos)
     if (!veredicto.ok) {
       if (esHistorico) {
-        await rest(`legacy_receipts?object_id=eq.${antes.id}`, { method: 'PATCH', body: JSON.stringify({ review_status: 'rejected', reviewed_at: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } })
+        const marcado = await rest(`legacy_receipts?object_id=eq.${antes.id}`, { method: 'PATCH', body: JSON.stringify({ review_status: 'rejected', reviewed_at: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } })
+        if (!marcado.ok) return reply({ error: 'No se pudo validar el archivo.' }, 500)
+        // Si el movimiento falla, el archivo ya está bloqueado en la base y el mantenimiento programado reintenta moverlo.
+        await moverACuarentena(url, secret, bucket, path)
       } else {
         await rest('upload_rejections', { method: 'POST', body: JSON.stringify({ bucket, path, user_id: usuario, household_id: hogar, reason: veredicto.motivo, size_bytes: bytes.length }), headers: { Prefer: 'return=minimal' } })
         await fetch(`${url}/storage/v1/object/${bucket}/${codificada}`, { method: 'DELETE', headers: servicio, signal: AbortSignal.timeout(10000) })
