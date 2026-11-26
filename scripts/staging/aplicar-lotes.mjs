@@ -63,7 +63,9 @@ const POSTCHECKS = {
     ['sin documentos legales ni consentimientos', 'select (select count(*) from public.legal_documents) + (select count(*) from public.user_consents)', cero]],
   F: [['intentos de validación sin privilegios de cliente', "select not has_table_privilege('authenticated', 'public.validation_attempts', 'select') and not has_table_privilege('anon', 'public.validation_attempts', 'select')", cierto],
     ['decisión del límite solo para service_role', "select has_function_privilege('service_role', 'public.registrar_intento_validacion(uuid,text,int,int)', 'execute') and not has_function_privilege('authenticated', 'public.registrar_intento_validacion(uuid,text,int,int)', 'execute')", cierto]],
-  G: [],
+  G: [['eliminación de cuenta deshabilitada y sin plazos de retención', "select not (select eliminacion_habilitada from public.ajustes_privacidad) and (select count(*) from public.politica_retencion where dias is not null) = 0", cierto],
+    ['funciones de eliminación, retención y cuarentena solo para service_role', "select bool_and(has_function_privilege('service_role', f, 'execute') and not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.iniciar_eliminacion_cuenta(uuid)', 'public.purgar_datos_cuenta(uuid)', 'public.finalizar_eliminacion_cuenta(uuid)', 'public.aplicar_retencion(boolean)', 'public.listar_cuarentena_pendiente()']) f", cierto],
+    ['constancias y ajustes sin privilegios de cliente', "select not has_table_privilege('authenticated', 'public.account_deletions', 'select') and not has_table_privilege('authenticated', 'public.ajustes_privacidad', 'update')", cierto]],
 }
 
 console.log(`Destino: ${informe.destino}${O.ref ? ` (${O.ref})` : ''} · hasta el lote ${hasta}`)

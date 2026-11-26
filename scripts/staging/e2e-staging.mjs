@@ -13,7 +13,10 @@ const sufijo = Date.now().toString(36), clave = `E2e-${randomBytes(9).toString('
 const correos = { a: `e2es-a-${sufijo}@example.test`, b: `e2es-b-${sufijo}@example.test` }
 const ids = []
 let codigo = 1
+// La eliminación de cuenta se habilita SOLO mientras dura el recorrido (cuentas ficticias) y se restaura al terminar.
+const habilitadaAntes = O.leer('select eliminacion_habilitada from public.ajustes_privacidad') === 't'
 try {
+  O.escribir('update public.ajustes_privacidad set eliminacion_habilitada = true')
   for (const correo of Object.values(correos)) {
     const r = await fetch(`${O.base}/auth/v1/admin/users`, { method: 'POST', headers: adm, body: JSON.stringify({ email: correo, password: clave, email_confirm: true }) })
     if (!r.ok) throw new Error(`no se pudo crear la cuenta de prueba (${r.status})`)
@@ -25,6 +28,8 @@ try {
   const r = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '-c', 'playwright.staging.config.ts', '--reporter=list', ...process.argv.slice(2)], { stdio: 'inherit', env })
   codigo = r.status ?? 1
 } finally {
+  O.escribir(`update public.ajustes_privacidad set eliminacion_habilitada = ${habilitadaAntes}`)
+  console.log(`Eliminación de cuenta en staging: ${O.leer('select eliminacion_habilitada from public.ajustes_privacidad') === 't' ? 'habilitada' : 'deshabilitada'}`)
   for (const id of ids) {
     const hogar = O.leer(`select coalesce((select household_id::text from public.profiles where user_id = '${id}'), '')`)
     for (const [bucket, prefijo] of [['avatares', id], ['comprobantes', hogar]]) {

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { leerZip } from '../src/lib/zip'
 
 // Recorrido real contra staging: sin fixtures SQL ni intercepciones. Las comprobaciones de estado usan la API con la sesión del propio navegador.
 const API = process.env.VITE_SUPABASE_URL!
@@ -192,6 +194,37 @@ test('otra cuenta no ve ni puede abrir nada de la primera', async ({ browser }) 
   await otra.close()
 })
 
+test('Gate 3: exportación completa con el comprobante y solicitud de datos', async () => {
+  await page.goto('/configuracion?seccion=exportar')
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.getByRole('button', { name: 'Descargar todos mis datos' }).click()])
+  const zip = leerZip(new Uint8Array(readFileSync(await descarga.path())))
+  const datos = JSON.parse(new TextDecoder().decode(zip.get('datos.json')))
+  expect(datos.cuenta.correo).toBe(A.correo)
+  expect(datos.tablas.expenses.length).toBe((await api<unknown[]>(page, '/rest/v1/expenses?select=id')).json.length)
+  expect(Buffer.from(zip.get(`archivos/comprobantes/${rutaComprobante}`)!)).toEqual(PDF)
+  await page.goto('/configuracion?seccion=privacidad')
+  await page.getByLabel('Qué necesitas').fill('SINT quiero saber qué datos guardan')
+  await page.getByRole('button', { name: 'Enviar solicitud' }).click()
+  await expect(page.getByRole('list', { name: 'Tus solicitudes' })).toContainText('Recibida')
+})
+
 test('sin errores de consola en todo el recorrido', async () => {
   expect(errores).toEqual([])
+})
+
+test('Gate 3: la persona elimina su cuenta y deja de tener acceso', async () => {
+  await page.goto('/configuracion?seccion=privacidad')
+  await page.getByRole('button', { name: 'Eliminar mi cuenta' }).click()
+  const d = page.getByRole('dialog', { name: 'Eliminar mi cuenta' })
+  await d.getByLabel('Tu contraseña actual').fill(A.clave)
+  await d.getByLabel('Escribe ELIMINAR para confirmar').fill('ELIMINAR')
+  const anterior = await token(page)
+  await d.getByRole('button', { name: 'Eliminar definitivamente' }).click()
+  await expect(page).toHaveURL(/\/acceso/, { timeout: 60_000 })
+  await expect(page.getByText('Tu cuenta y tus datos se eliminaron.')).toBeVisible()
+  const auth = { apikey: CLAVE, Authorization: `Bearer ${anterior}` }
+  expect(await (await page.request.get(`${API}/rest/v1/expenses?select=id`, { headers: auth })).json()).toEqual([])
+  expect((await page.request.post(`${API}/storage/v1/object/sign/comprobantes/${rutaComprobante}`, { headers: auth, data: { expiresIn: 60 } })).status()).toBeGreaterThanOrEqual(400)
+  await entrar(page, A)
+  await expect(page.getByRole('alert')).toContainText('Correo o contraseña incorrectos.')
 })

@@ -1,7 +1,7 @@
 // Despliega las Edge Functions en deejota-staging y hace pruebas de humo. Se ejecuta con con-credenciales.ps1 (token limitado a staging).
 // La CLI corre desde un directorio temporal (no hereda el enlace del repositorio a producción) y con --project-ref explícito.
 // Verificación JWT en la puerta: desactivada (--no-verify-jwt) porque las claves nuevas (sb_…) no son JWT; CADA función comprueba por sí misma
-// la sesión contra Auth (validate-upload, exchange-rate) o el privilegio de servicio en la base (purge-uploads). Las pruebas de humo lo verifican.
+// la sesión contra Auth (validate-upload, exchange-rate, delete-account) o el privilegio de servicio en la base (purge-uploads). Las pruebas de humo lo verifican.
 import { spawnSync } from 'node:child_process'
 import { cpSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,7 +15,7 @@ try { O = resolverObjetivo([]) } catch (e) { if (e instanceof ErrorDeGuardia) { 
 const token = process.env.SUPABASE_ACCESS_TOKEN ?? ''
 if (!token.startsWith('sbp_fc')) { console.error('✘ DENEGADO: se exige un token de alcance limitado (sbp_fc…).'); process.exit(2) }
 
-const FUNCIONES = ['exchange-rate', 'validate-upload', 'purge-uploads']
+const FUNCIONES = ['exchange-rate', 'validate-upload', 'purge-uploads', 'delete-account']
 const soloPruebas = process.argv.includes('--solo-pruebas')
 let fallos = 0
 const marca = (ok, texto) => { if (!ok) fallos++; console.log(`${ok ? '✔' : '✘'} ${texto}`) }
@@ -49,6 +49,8 @@ await humo('validate-upload sin sesión', 401, 'validate-upload', { cabeceras: a
 await humo('validate-upload con sesión falsa', 401, 'validate-upload', { cabeceras: { ...anon, Authorization: 'Bearer no.es.valida' } })
 await humo('validate-upload con GET', 405, 'validate-upload', { metodo: 'GET', cabeceras: anon })
 await humo('exchange-rate sin sesión', 401, 'exchange-rate', { cabeceras: anon, cuerpo: { date: new Date().toISOString().slice(0, 10) } })
+await humo('delete-account sin sesión', 401, 'delete-account', { cabeceras: anon, cuerpo: { confirmacion: 'ELIMINAR' } })
+await humo('delete-account con la clave pública como sesión', 401, 'delete-account', { cabeceras: { ...anon, Authorization: `Bearer ${O.anon}` }, cuerpo: { confirmacion: 'ELIMINAR' } })
 await humo('purge-uploads sin credencial', 403, 'purge-uploads', {})
 await humo('purge-uploads con la clave pública', 403, 'purge-uploads', { cabeceras: { ...anon, Authorization: `Bearer ${O.anon}` } })
 await humo('purge-uploads con la clave secreta', 200, 'purge-uploads', { cabeceras: { apikey: O.servicio, Authorization: `Bearer ${O.servicio}` }, cuerpo: { horas: 24, dias: 7 } })
