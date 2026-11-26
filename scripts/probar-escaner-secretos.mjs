@@ -51,6 +51,14 @@ prueba('no marca la cadena de conexión local de desarrollo', () => {
   assert.ok(limpio('postgresql://postgres:postgres@127.0.0.1:54322/postgres'))
 })
 
+prueba('una cadena armada con variables es una plantilla; con contraseña literal sí se marca; se revisan los .ps1', () => {
+  assert.ok(limpio('$u = "postgresql¤://postgres.$($ref):$([uri]::EscapeDataString($p))@$($h):5432/postgres"', 'scripts/x.ps1'))
+  assert.ok(limpio('const u = `postgresql¤://postgres:${clave}@host.remoto.co:5432/db`'))
+  assert.ok(marca('$u = "postgresql¤://postgres.abc:ContrasenaLiteral9@aws-0.pooler.supabase.com:5432/postgres"', 'scripts/x.ps1'))
+  const lista = ['scripts/staging/con-credenciales.ps1', 'e2e-staging/recorrido.spec.ts']
+  assert.deepEqual(archivosARevisar(lista), lista)
+})
+
 // 4. Secretos en variables VITE_* (se publican en el navegador)
 prueba('detecta secretos colocados en variables VITE_*', () => {
   for (const nombre of ['VITE_SUPABASE_SERV¤ICE_ROLE_KEY', 'VITE_GOOGLE_CLIENT_SEC¤RET', 'VITE_SM¤TP_PASSWORD', 'VITE_PRIV¤ATE_KEY', 'VITE_API_TO¤KEN']) {

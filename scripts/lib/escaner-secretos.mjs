@@ -16,7 +16,8 @@ export const PATRONES = [
   [/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/, 'token JWT'],
   // Contraseñas y secretos de proveedores con valor literal
   [new RegExp(String.raw`(?:client_secret|app_secret|smtp_pass(?:word)?|db_password|database_password)['"]?\s*[:=]\s*${LITERAL}`, 'i'), 'secreto de proveedor o contraseña con valor literal'],
-  [/postgres(?:ql)?:\/\/[^:\s/@]+:[^@\s]{6,}@(?!(?:127\.0\.0\.1|localhost)\b)[^\s'"]+/i, 'cadena de conexión con contraseña'],
+  // Una contraseña armada con variables («…:$(...)@» o «…:${...}@») es una plantilla, no un secreto incrustado.
+  [/postgres(?:ql)?:\/\/[^:\s/@]+:(?![^@\s]*\$[({])[^@\s]{6,}@(?!(?:127\.0\.0\.1|localhost)\b)[^\s'"]+/i, 'cadena de conexión con contraseña'],
   // Variables VITE_* con nombre de secreto: se publican en el navegador
   [/VITE_[A-Z0-9_]*(?:SERVICE|SECRET|PRIVATE|PASSWORD|SMTP|TOKEN)[A-Z0-9_]*/, 'variable VITE_* con nombre de secreto (se publica en el navegador)'],
 ]
@@ -32,7 +33,7 @@ export function archivosARevisar(versionados) {
   return versionados.filter((f) =>
     /^(src|supabase\/(migrations|functions|staging)|scripts|e2e|docs\/gate2\.5\/env\.)/.test(f) ||
     /^(index\.html|vite\.config\.ts|netlify\.toml|\.env\.example|supabase\/config\.toml)$/.test(f)
-  ).filter((f) => /\.(ts|tsx|js|mjs|cjs|sql|html|json|toml|example)$/.test(f))
+  ).filter((f) => /\.(ts|tsx|js|mjs|cjs|sql|html|json|toml|example|ps1|sh)$/.test(f))
 }
 
 /** Devuelve la lista de hallazgos (nombre de la regla) de un texto. Nunca devuelve el valor encontrado. */
