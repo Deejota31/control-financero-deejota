@@ -153,7 +153,12 @@ test.describe('Acceso: identidad y rediseño', () => {
       test(`el interruptor de tema queda dentro del viewport y de su pista, sin tapar ni desbordar (${w}×${h}, ${t})`, async ({ page }) => {
         await tema(page, t)
         await page.setViewportSize({ width: w, height: h })
+        const errores: string[] = []
+        page.on('pageerror', (e) => errores.push(e.message))
+        page.on('requestfailed', (r) => errores.push(`${r.failure()?.errorText} ${r.url()}`))
         await page.goto('/acceso')
+        // Primero que la pantalla exista: así una carga lenta o fallida del servidor de desarrollo no se confunde con un interruptor ausente.
+        await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido de nuevo' }), errores.join('\n')).toBeVisible({ timeout: 30_000 })
         const sw = page.getByRole('switch').filter({ visible: true })
         await expect(sw).toHaveCount(1) // un único interruptor visible
         const b = await caja(sw)
