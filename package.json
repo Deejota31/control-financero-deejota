@@ -26,6 +26,7 @@
     "staging:inventario": "node scripts/staging/inventario-migraciones.mjs",
     "staging:guardia": "node scripts/staging/probar-guardia.mjs",
     "staging:controles": "node scripts/staging/probar-controles.mjs",
+    "staging:lotes": "node scripts/staging/probar-lotes.mjs",
     "staging:sembrar": "node scripts/staging/sembrar-datos-sinteticos.mjs",
     "test:all": "npm run check && npm run db:test && npm run test:e2e && npm run verify:seed && npm run verify:security",
     "verify:install": "node scripts/verificar-instalacion.mjs",

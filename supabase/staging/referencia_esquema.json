@@ -1,0 +1,50 @@
+{
+  "descripcion": "Huella tras las 36 migraciones (idéntica en desarrollo e instalación desde cero). Se regenera si se añaden migraciones.",
+  "huella": [
+    {
+      "nombre": "tablas public",
+      "cuantos": 41,
+      "md5": "539bfa077dd325b6b61c946d5c89fef5"
+    },
+    {
+      "nombre": "columnas public",
+      "cuantos": 463,
+      "md5": "7ca0f8009a5e012b1a20609232e4bf93"
+    },
+    {
+      "nombre": "funciones public",
+      "cuantos": 92,
+      "md5": "5a0896ee627f507633b460a46dc275e1"
+    },
+    {
+      "nombre": "políticas public+storage",
+      "cuantos": 60,
+      "md5": "cbefe31d043c481531393d3e82202e24"
+    },
+    {
+      "nombre": "disparadores (public, storage.objects, auth.users, auth.identities)",
+      "cuantos": 61,
+      "md5": "cd8fb32f7d87aeca5c39d23758f73840"
+    },
+    {
+      "nombre": "tablas public sin RLS",
+      "cuantos": 0,
+      "md5": ""
+    },
+    {
+      "nombre": "SECURITY DEFINER sin search_path fijo (public)",
+      "cuantos": 0,
+      "md5": ""
+    },
+    {
+      "nombre": "privilegios de anon sobre tablas public",
+      "cuantos": 0,
+      "md5": ""
+    },
+    {
+      "nombre": "buckets",
+      "cuantos": 2,
+      "md5": "dbdd144ee32fe9857b32bc16f1ce12f7"
+    }
+  ]
+}
