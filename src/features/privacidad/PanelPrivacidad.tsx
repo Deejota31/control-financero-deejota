@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/Button'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { formatFecha } from '@/lib/format'
 import { ETIQUETA_FINALIDAD, REVOCABLES, ultimoPorFinalidad, useConsentimientos, useDocumentosLegales, useRegistrarConsentimiento, type Finalidad } from './consentimientos'
+import { EliminarCuenta } from './EliminarCuenta'
+import { SolicitudesDatos } from './SolicitudesDatos'
 
 /**
  * Documentos legales, consentimientos vigentes y derechos sobre los datos. Solo muestra lo que existe: no hay textos legales definitivos
@@ -65,10 +67,13 @@ export function PanelPrivacidad() {
         <ul className="flex flex-col gap-1.5 text-sm">
           <li><b>Acceso y portabilidad:</b> descarga tus datos en <Link className="font-medium text-pri underline" to="/configuracion?seccion=exportar">Exportar datos</Link>.</li>
           <li><b>Rectificación:</b> corrige tu alias y preferencias en <Link className="font-medium text-pri underline" to="/configuracion?seccion=perfil">Perfil y preferencias</Link>; tus gastos, fondos y eventos se editan desde sus pantallas.</li>
-          <li><b>Cancelación (eliminar tu cuenta y datos) y oposición:</b> aún no se pueden ejercer desde la app. El canal de atención se informará con el aviso de privacidad definitivo.</li>
+          <li><b>Cancelación (eliminar tus datos o tu cuenta) y oposición:</b> envía una solicitud aquí abajo. Los plazos y el canal alternativo se informarán con el aviso de privacidad definitivo.</li>
         </ul>
         <p className="text-xs text-muted">Personas menores de 18 años no pueden crear cuenta. Evita escribir datos sensibles de terceros, en especial de menores, en descripciones, notas y comprobantes.</p>
       </section>
+
+      <SolicitudesDatos />
+      <EliminarCuenta />
     </div>
   )
 }

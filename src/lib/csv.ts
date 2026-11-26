@@ -10,7 +10,7 @@ export function aCsv(encabezados: string[], filas: (string | number | boolean | 
   return `﻿${lineas.join('\r\n')}\r\n`
 }
 
-export function descargar(nombre: string, contenido: string, tipo = 'text/csv;charset=utf-8') {
+export function descargar(nombre: string, contenido: string | Uint8Array<ArrayBuffer>, tipo = 'text/csv;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([contenido], { type: tipo }))
   const a = document.createElement('a')
   a.href = url

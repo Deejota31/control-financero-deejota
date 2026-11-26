@@ -43,7 +43,7 @@ try {
   const nuevas = todas.filter((f) => f.slice(0, 14) > ULTIMA_ANTERIOR)
   for (const m of previas) { const r = psql(BD, null, readFileSync(`supabase/migrations/${m}`, 'utf8')); if (r.status !== 0) throw new Error(`esquema anterior: ${m}: ${(r.stderr || '').split('\n')[0]}`) }
   paso(`esquema anterior instalado (${previas.length} migraciones, hasta ${ULTIMA_ANTERIOR})`, true)
-  paso(`migraciones a probar: ${nuevas.join(', ')}`, nuevas.length === 4)
+  paso(`migraciones a probar: ${nuevas.join(', ')}`, nuevas.length === 7)
 
   // Datos representativos con las fixtures de pruebas (la línea que marca el onboarding no existe en el esquema anterior)
   const fixtures = readFileSync('supabase/fixtures/e2e.sql', 'utf8')
@@ -104,6 +104,8 @@ try {
     const salida = `${r.stdout}${r.stderr}`
     ok += (salida.match(/^ok /gm) ?? []).length
     mal += (salida.match(/^not ok |ERROR/gm) ?? []).length
+    const primera = salida.split(String.fromCharCode(10)).find((l) => /^not ok |ERROR/.test(l))
+    if (primera) console.log(`  ✘ ${t}: ${primera}`)
   }
   paso('las pruebas pgTAP del repositorio pasan sobre el esquema actualizado', mal === 0 && ok > 600, `${ok} correctas, ${mal} fallidas`)
 } catch (e) {
