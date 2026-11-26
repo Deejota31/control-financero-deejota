@@ -21,6 +21,7 @@ export function variablesPg(urlBd) {
 /** Enmascara cualquier cadena de conexión y la contraseña conocida en un texto (mensajes de error, salidas). */
 export function sanear(texto, urlBd = '') {
   let t = String(texto ?? '').replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://***')
+    .replace(/(?:sb_secret_|sb_publishable_|sbp_)[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+/g, '***')
   try {
     const pw = decodeURIComponent(new URL(urlBd).password)
     if (pw.length >= 4) t = t.split(pw).join('***')
@@ -50,6 +51,20 @@ function ejecutarPsql(urlBd, consultas, { soloLectura }) {
 export const psqlRemoto = (urlBd, consulta) => ejecutarPsql(urlBd, [consulta], { soloLectura: false })
 /** Remoto de SOLO LECTURA impuesto por el servidor (P0). Una sentencia de escritura falla aunque el filtro del script no la detectara. */
 export const psqlRemotoSoloLectura = (urlBd, consulta) => ejecutarPsql(urlBd, [consulta], { soloLectura: true })
+
+/** SQL remoto que contiene un secreto: viaja por la entrada estándar (no como argumento) y los errores se sanean. */
+export function psqlRemotoPorEntrada(urlBd, sql) {
+  const pg = variablesPg(urlBd)
+  const args = ['-q', '-At', '-v', 'ON_ERROR_STOP=1']
+  const opciones = { encoding: 'utf8', env: { ...process.env, ...pg }, input: sql, stdio: ['pipe', 'pipe', 'pipe'] }
+  let hayPsql = true
+  try { execFileSync('psql', ['--version'], { stdio: 'ignore' }) } catch (e) { if (e.code === 'ENOENT') hayPsql = false; else throw e }
+  try {
+    return (hayPsql ? execFileSync('psql', args, opciones) : execFileSync('docker', ['exec', '-i', ...Object.keys(pg).flatMap((k) => ['-e', k]), CONTENEDOR, 'psql', ...args], opciones)).trim()
+  } catch (e) {
+    throw new Error(`Falló el SQL remoto (código ${e.status ?? '?'}): ${sanear(e.stderr, urlBd).trim().split('\n')[0] || 'sin detalle'}`)
+  }
+}
 
 export const estadoLocal = () => Object.fromEntries(
   execFileSync('npx', ['supabase', 'status', '-o', 'env'], { encoding: 'utf8', shell: true, stdio: ['ignore', 'pipe', 'ignore'] })
