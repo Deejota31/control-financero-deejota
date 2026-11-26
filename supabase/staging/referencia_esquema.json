@@ -1,5 +1,5 @@
 {
-  "descripcion": "Huella tras las 39 migraciones (instalación desde cero). Se regenera con scripts/staging/generar-huella.mjs.",
+  "descripcion": "Huella tras las 40 migraciones (instalación desde cero). Se regenera con scripts/staging/generar-huella.mjs.",
   "huella": [
     {
       "nombre": "tablas public",
