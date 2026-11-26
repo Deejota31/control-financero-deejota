@@ -501,7 +501,7 @@ export function GastoForm({ modo, gasto, plantilla, mes, orden, inicial, onClose
                   className="text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:font-medium" />
               )}
               <p className="text-xs text-muted">Imagen JPG, PNG o WebP, o PDF. Máximo 5 MB. Se guarda en un espacio privado.</p>
-              {errorArchivo && <p className="text-sm text-bad">{errorArchivo}</p>}
+              {errorArchivo && <p role="alert" className="text-sm text-bad">{errorArchivo}</p>}
             </div>}
           </div>
         </details>
