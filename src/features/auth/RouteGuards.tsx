@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { FullScreenLoader } from '@/components/ui/Spinner'
 import { usePerfil } from '@/features/perfil/usePerfil'
+import { useEnLinea } from '@/lib/pwa'
 import { useAuth } from './AuthProvider'
 
 /** Rutas privadas: solo con sesión activa. */
@@ -37,6 +38,10 @@ export function PublicOnly() {
 /** Las cuentas nuevas pasan primero por el onboarding; las que ya lo completaron (o existían antes) entran directo. */
 export function RequireOnboarding() {
   const perfil = usePerfil()
+  const enLinea = useEnLinea()
+  // Sin conexión no se puede consultar el perfil: se muestra la aplicación (con su aviso de «Sin conexión») en lugar de esperar o dar un error.
+  // No es una barrera de seguridad (los datos los protege la base); al volver la red se consulta el perfil y, si falta el onboarding, se redirige.
+  if (!enLinea && !perfil.data) return <Outlet />
   if (perfil.isPending) return <FullScreenLoader label="Preparando tu espacio…" />
   if (perfil.isError) {
     return (

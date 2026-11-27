@@ -3,7 +3,42 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthProvider'
-import { PublicOnly, RequireAuth } from './RouteGuards'
+import { PublicOnly, RequireAuth, RequireOnboarding } from './RouteGuards'
+
+const perfil = vi.fn()
+vi.mock('@/features/perfil/usePerfil', () => ({ usePerfil: () => perfil() }))
+const enLinea = vi.fn(() => true)
+vi.mock('@/lib/pwa', () => ({ useEnLinea: () => enLinea() }))
+
+describe('RequireOnboarding', () => {
+  const montar = () => render(
+    <MemoryRouter initialEntries={['/gastos']}>
+      <Routes>
+        <Route path="/bienvenida" element={<p>configuración inicial</p>} />
+        <Route element={<RequireOnboarding />}><Route path="/gastos" element={<p>mis gastos</p>} /></Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+  it('espera el perfil mientras se está consultando', () => {
+    perfil.mockReturnValue({ isPending: true })
+    montar()
+    expect(screen.getByRole('status')).toHaveTextContent('Preparando tu espacio')
+  })
+  it('sin conexión muestra la aplicación, tanto si la consulta sigue pendiente como si ya falló', () => {
+    for (const estado of [{ isPending: true }, { isPending: false, isError: true }]) {
+      enLinea.mockReturnValueOnce(false)
+      perfil.mockReturnValue(estado)
+      const { unmount } = montar()
+      expect(screen.getByText('mis gastos')).toBeInTheDocument()
+      unmount()
+    }
+  })
+  it('lleva al onboarding si falta completarlo', () => {
+    perfil.mockReturnValue({ isPending: false, isError: false, data: { onboarding_status: 'pending' } })
+    montar()
+    expect(screen.getByText('configuración inicial')).toBeInTheDocument()
+  })
+})
 
 function renderApp(status: AuthStatus, retry = vi.fn()) {
   const value: AuthContextValue = {
