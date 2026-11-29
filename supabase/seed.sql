@@ -27,3 +27,7 @@ begin
   insert into auth.identities (id, user_id, provider_id, identity_data, provider, created_at, updated_at, last_sign_in_at)
   values (gen_random_uuid(), uid, uid::text, jsonb_build_object('sub', uid::text, 'email', mail), 'email', now(), now(), now());
 end $$;
+
+-- La cuenta demo local ya viene con el onboarding resuelto (no es una cuenta nueva).
+update public.profiles set onboarding_status = 'completed', onboarding_step = 10, onboarding_completed_at = now(), tour_status = 'skipped'
+where user_id = '11111111-1111-1111-1111-111111111111';

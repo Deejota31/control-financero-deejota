@@ -46,13 +46,13 @@ function filasCsv(texto: string): string[][] {
 test.describe('Configuración', () => {
   test.skip(!email || !password, 'Define E2E_USER_EMAIL y E2E_USER_PASSWORD en .env.local')
 
-  test('tiene cinco secciones con navegación interna y datos de cuenta de solo lectura', async ({ page }) => {
+  test('tiene seis secciones con navegación interna y datos de cuenta de solo lectura', async ({ page }) => {
     const errores = vigilarConsola(page)
     await iniciarSesion(page)
     await enlaceModulo(page, 'Configuración').first().click()
     const nav = page.getByRole('tablist', { name: 'Secciones de configuración' })
-    await expect(nav.getByRole('tab')).toHaveCount(5)
-    for (const [tab, h] of [['Perfil y preferencias', 'Perfil y preferencias'], ['Hogar', 'Hogar'], ['Exportar datos', 'Exportar datos'], ['Cuenta y seguridad', 'Cuenta y seguridad'], ['Actividad reciente', 'Actividad reciente']]) {
+    await expect(nav.getByRole('tab')).toHaveCount(6)
+    for (const [tab, h] of [['Perfil y preferencias', 'Perfil y preferencias'], ['Hogar', 'Hogar'], ['Exportar datos', 'Exportar datos'], ['Cuenta y seguridad', 'Cuenta y seguridad'], ['Privacidad', 'Privacidad'], ['Actividad reciente', 'Actividad reciente']]) {
       await nav.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
       await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible()
     }

@@ -1,3 +1,4 @@
+import { Avatar } from '@/features/onboarding/AvatarPerfil'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { Isotipo } from '@/components/brand/BrandLogo'
@@ -11,9 +12,8 @@ interface Props {
   onAlternar: () => void
   nombre: string
   correo?: string | null
+  avatarRuta?: string | null
 }
-
-const inicial = (s: string) => (s.trim()[0] ?? '?').toUpperCase()
 
 /**
  * Barra lateral de escritorio con dos modos. Expandida: logotipo, nombre y etiquetas completas. Compacta: solo iconos; el nombre completo aparece
@@ -21,7 +21,7 @@ const inicial = (s: string) => (s.trim()[0] ?? '?').toUpperCase()
  * columna y las etiquetas se desvanecen (sin remontar ni reordenar nada), así la transición es fluida. El botón de contraer/expandir va al pie
  * de la navegación y comunica su estado con aria-expanded.
  */
-export function BarraLateral({ compacta, onAlternar, nombre, correo }: Props) {
+export function BarraLateral({ compacta, onAlternar, nombre, correo, avatarRuta }: Props) {
   const Toggle = compacta ? PanelLeftOpen : PanelLeftClose
   const etiquetaToggle = compacta ? 'Expandir la barra lateral' : 'Contraer la barra lateral'
 
@@ -76,7 +76,7 @@ export function BarraLateral({ compacta, onAlternar, nombre, correo }: Props) {
           const cuenta = (
             <NavLink to="/configuracion?seccion=cuenta" aria-label={compacta ? `Cuenta: ${correo || nombre}` : undefined}
               className={cn('flex items-center rounded-lg transition-colors hover:bg-surface-2', 'gap-2.5 py-1.5 pl-[0.6875rem]')}>
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-pri-soft text-sm font-bold text-pri">{inicial(nombre)}</span>
+              <Avatar nombre={nombre} ruta={avatarRuta} tamano="size-8" className="text-sm" />
               {(
                 <span aria-hidden={compacta || undefined} className={cn('flex min-w-0 flex-col leading-tight transition-opacity duration-200 motion-reduce:transition-none', compacta && 'opacity-0')}>
                   <span className="truncate text-sm font-semibold">{nombre}</span>

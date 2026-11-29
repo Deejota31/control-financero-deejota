@@ -4,11 +4,13 @@ import { MARCA } from '@/lib/marca'
 /** 3: fondos con moneda y cobertura cruzada, imputaciones con importe nominal y gastos sin cubrir. 2: multimoneda en gastos. 1: solo PEN. */
 export const VERSION_RESPALDO = 3
 
-export type TipoArchivo = 'gastos' | 'respaldo'
+export type TipoArchivo = 'gastos' | 'respaldo' | 'completa'
+const DESCARGAS: Record<TipoArchivo, [string, string]> = { gastos: ['gastos', 'csv'], respaldo: ['respaldo', 'json'], completa: ['mis-datos', 'zip'] }
 
-/** Nombres de las descargas: control-financiero-gastos-YYYY-MM-DD.csv y control-financiero-respaldo-YYYY-MM-DD.json */
+/** Nombres de las descargas: control-financiero-{gastos.csv | respaldo.json | mis-datos.zip}, con la fecha. */
 export function nombreArchivo(tipo: TipoArchivo, fechaIso: string): string {
-  return tipo === 'gastos' ? `${MARCA.archivo}-gastos-${fechaIso}.csv` : `${MARCA.archivo}-respaldo-${fechaIso}.json`
+  const [nombre, extension] = DESCARGAS[tipo]
+  return `${MARCA.archivo}-${nombre}-${fechaIso}.${extension}`
 }
 
 export interface GastoFila {

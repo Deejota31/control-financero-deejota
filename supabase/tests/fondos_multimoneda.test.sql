@@ -133,6 +133,24 @@ select is((select count(*)::int from public.expense_fund_allocations where expen
 insert into fm.ids select 'e2b',(public.create_expense(fm.g(1,'c2 copia',10,'USD')||jsonb_build_object('expense_date',fm.mes(1)+15,'exchange_rate_reference_date',fm.mes(1)+15),gen_random_uuid())->>'expense_id')::uuid;
 select is(fm.alloc(fm.id('e2b')),'Gen1:PEN:35.00:35.00','caso 13: la copia consume solo lo que queda (el fondo USD ya está agotado)');
 
+-- Caso 20: un residuo de S/ 0.01 hacia un fondo en dólares redondea a US$ 0.00: el gasto debe guardarse completo.
+reset role;
+select fm.f(20,'S100','PEN',100,10), fm.f(20,'GenU','USD',50,1000,true,true), fm.f(21,'S100b','PEN',100,10), fm.f(21,'UsdE','USD',0,20,false,true);
+insert into public.exchange_rate_quotes(date_requested,rate,reference_date,source,fetched_at) values (fm.mes(20)+14,3.7,fm.mes(20)+14,'BCRP:PD04640PD',now())
+  on conflict (date_requested) do update set rate=excluded.rate,reference_date=excluded.reference_date,source=excluded.source;
+insert into public.exchange_rate_quotes(date_requested,rate,reference_date,source,fetched_at) values (fm.mes(21)+14,3.7,fm.mes(21)+14,'BCRP:PD04640PD',now())
+  on conflict (date_requested) do update set rate=excluded.rate,reference_date=excluded.reference_date,source=excluded.source;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+select lives_ok($$insert into fm.ids select 'e20',(public.create_expense(fm.g(20,'c20',100.01),gen_random_uuid())->>'expense_id')::uuid$$,'caso 20: se guarda con General en dólares');
+select is(fm.alloc(fm.id('e20')),'S100:PEN:100.00:100.00 | GenU:USD:0.00:0.01','caso 20: el General absorbe S/ 0.01 que equivale a US$ 0.00');
+select lives_ok($$insert into fm.ids select 'e21',(public.create_expense(fm.g(21,'c21',100.01),gen_random_uuid())->>'expense_id')::uuid; set constraints all immediate$$,'caso 21: sin General, el primer específico absorbe el residuo');
+set constraints all deferred;
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+
 -- Conciliación global: cubierto + no cubierto = gasto, y ninguna imputación cruzada sin autorización.
 select is((select count(*)::int from public.expenses e where e.status='active' and e.household_id=fm.hid()
   and coalesce((select sum(a.amount) from public.expense_fund_allocations a where a.expense_id=e.id),0)+coalesce((select sum(u.uncovered_amount) from public.expense_uncovered u where u.expense_id=e.id),0)<>e.amount),0,'conciliación: cubierto + no cubierto = importe del gasto, en todos los casos');

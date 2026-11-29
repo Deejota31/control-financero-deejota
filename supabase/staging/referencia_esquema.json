@@ -1,0 +1,50 @@
+{
+  "descripcion": "Huella tras las 40 migraciones (instalación desde cero). Se regenera con scripts/staging/generar-huella.mjs.",
+  "huella": [
+    {
+      "nombre": "tablas public",
+      "cuantos": 47,
+      "md5": "de3b1a8b5ae7c5a518327b8f4502fdbd"
+    },
+    {
+      "nombre": "columnas public",
+      "cuantos": 497,
+      "md5": "39a8456d40cf83417b931ef242582282"
+    },
+    {
+      "nombre": "funciones public",
+      "cuantos": 106,
+      "md5": "3d9c56ab5de0bf3a2c5708cdc8890df1"
+    },
+    {
+      "nombre": "políticas public+storage",
+      "cuantos": 63,
+      "md5": "090d7ee87260de5520dd2bb3852a3b5f"
+    },
+    {
+      "nombre": "disparadores (public, storage.objects, auth.users, auth.identities)",
+      "cuantos": 63,
+      "md5": "deed38a1a187d93ef953f257ade9f496"
+    },
+    {
+      "nombre": "tablas public sin RLS",
+      "cuantos": 0,
+      "md5": ""
+    },
+    {
+      "nombre": "SECURITY DEFINER sin search_path fijo (public)",
+      "cuantos": 0,
+      "md5": ""
+    },
+    {
+      "nombre": "privilegios de anon sobre tablas public",
+      "cuantos": 0,
+      "md5": ""
+    },
+    {
+      "nombre": "buckets",
+      "cuantos": 2,
+      "md5": "dbdd144ee32fe9857b32bc16f1ce12f7"
+    }
+  ]
+}

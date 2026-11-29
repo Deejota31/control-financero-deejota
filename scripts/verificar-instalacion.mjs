@@ -26,6 +26,12 @@ try {
   // Plataforma sin datos + privilegios por defecto de Supabase (sin ellos, `authenticated` no podría tocar las tablas nuevas).
   const plataforma = execFileSync('docker', ['exec', CONTENEDOR, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '-s', '-n', 'auth', '-n', 'storage', '-n', 'extensions', '-n', 'realtime', '-n', 'vault'], { encoding: 'utf8', maxBuffer: 1 << 28 })
   docker(['psql', '-U', 'postgres', '-d', BD, '-q'], plataforma) // los errores de propietarios/extensiones ya existentes son esperados
+  // El volcado de la base local arrastra lo que las migraciones ya crearon en esquemas de plataforma (políticas de Storage, disparadores sobre auth.*):
+  // se retira para que las migraciones lo creen ellas mismas, como en una instalación real.
+  psql(BD, `do $do$ declare r record; begin
+    for r in select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' loop execute format('drop policy %I on storage.objects', r.policyname); end loop;
+    drop trigger if exists identities_correo_verificado on auth.identities;
+  end $do$`)
   psql(BD, `alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges for role postgres in schema public grant execute on functions to anon, authenticated, service_role;
     alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
@@ -51,7 +57,7 @@ try {
       const r = psql(BD, null, readFileSync(`supabase/tests/${t}`, 'utf8'))
       const salida = `${r.stdout}${r.stderr}`
       const ok = (salida.match(/^ok /gm) ?? []).length, mal = (salida.match(/^not ok |ERROR/gm) ?? []).length
-      paso(`pgTAP ${t}`, mal === 0 && ok > 0, `${ok} correctas, ${mal} fallidas`)
+      paso(`pgTAP ${t}`, mal === 0 && ok > 0, `${ok} correctas, ${mal} fallidas${mal ? ' — ' + (salida.split(String.fromCharCode(10)).find((l) => /^not ok|ERROR/.test(l)) ?? '') : ''}`)
     }
   }
 } finally {

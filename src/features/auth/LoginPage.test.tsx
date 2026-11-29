@@ -69,14 +69,13 @@ describe('LoginPage', () => {
     expect(document.body.textContent).not.toMatch(/gasto deejota|deejota/i)
   })
 
-  it('Enter envía el formulario, mostrar/ocultar la contraseña no lo envía y los botones sociales no inician sesión', async () => {
+  it('Enter envía el formulario, mostrar/ocultar la contraseña no lo envía y sin proveedores sociales configurados no se muestran botones', async () => {
     const signIn = vi.fn(async () => ({ error: null }))
     setup(signIn)
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'a@b.co')
     await userEvent.type(screen.getByLabelText('Contraseña', { exact: true }), 'clave-1234')
     await userEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }))
-    await userEvent.click(screen.getByRole('button', { name: /Continuar con Google/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Continuar con Facebook/ }))
+    expect(screen.queryByRole('button', { name: /Continuar con/ })).not.toBeInTheDocument() // sin proveedores configurados no hay botones sociales
     expect(signIn).not.toHaveBeenCalled()
     await userEvent.type(screen.getByLabelText('Contraseña', { exact: true }), '{Enter}')
     expect(signIn).toHaveBeenCalledWith('a@b.co', 'clave-1234')

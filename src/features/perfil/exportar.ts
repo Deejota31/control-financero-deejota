@@ -1,6 +1,9 @@
 import { construirCsvGastos, construirRespaldo, type AsignacionFila, type DatosRespaldo, type GastoFila, type NoCubiertoFila } from '@/domain/exportacion'
+import { tablasExportables } from '@/domain/inventarioDatos'
 import { leerTodo } from '@/lib/leerTodo'
+import { MARCA } from '@/lib/marca'
 import { supabase } from '@/lib/supabase'
+import { crearZip, type EntradaZip } from '@/lib/zip'
 
 /** Tablas de las que se lee con la sesión del navegador (clave pública + RLS): solo se obtienen filas del propio hogar. */
 type Tabla =
@@ -56,4 +59,83 @@ export async function generarRespaldo(
   }
   progreso('Preparando archivo…')
   return construirRespaldo(datos, new Date().toISOString())
+}
+
+export interface ArchivoNoIncluido { bucket: string; ruta: string; motivo: string }
+export interface ExportacionCompleta { zip: Uint8Array<ArrayBuffer>; archivos: number; noIncluidos: ArchivoNoIncluido[] }
+type Filas = Record<string, unknown>[]
+
+/** Lee una tabla entera con un orden estable. Si una página falla o falta alguna fila, la exportación completa falla (nunca sale parcial). */
+async function leerOrdenada(tabla: string, orden: string[], signal: AbortSignal, progreso: Progreso): Promise<Filas> {
+  return leerTodo<Record<string, unknown>>(async (d, h) => {
+    signal.throwIfAborted()
+    progreso(`Leyendo ${tabla.replaceAll('_', ' ')}…`)
+    let q = supabase.from(tabla as Tabla).select('*', { count: 'exact' })
+    for (const c of orden) q = q.order(c)
+    const r = await q.range(d, h).abortSignal(signal)
+    return r as unknown as { data: Filas | null; error: { message: string } | null; count: number | null }
+  })
+}
+
+/**
+ * Todo lo que la persona tiene en la aplicación: su cuenta de acceso, cada tabla legible según `INVENTARIO_DATOS` y sus archivos (comprobantes y
+ * foto). Un archivo que el servidor no entrega (pendiente, rechazado o en cuarentena) se anota en el índice; nunca se omite en silencio.
+ */
+export async function generarExportacionCompleta(signal: AbortSignal, progreso: Progreso): Promise<ExportacionCompleta> {
+  const { data: sesion, error: sinCuenta } = await supabase.auth.getUser()
+  if (sinCuenta || !sesion.user) throw new Error('No se pudo leer tu cuenta.')
+  const u = sesion.user
+  const tablas: Record<string, Filas> = {}
+  for (const [tabla, orden] of tablasExportables()) tablas[tabla] = await leerOrdenada(tabla, orden, signal, progreso)
+  const intentos = await supabase.rpc('mis_intentos_validacion').abortSignal(signal)
+  if (intentos.error) throw new Error(intentos.error.message)
+  tablas.validation_attempts = intentos.data ?? []
+
+  const rutas = { comprobantes: new Set<string>(), avatares: new Set<string>() }
+  const anotar = (bucket: unknown, ruta: unknown) => {
+    if ((bucket === 'comprobantes' || bucket === 'avatares') && typeof ruta === 'string' && ruta) rutas[bucket].add(ruta)
+  }
+  for (const g of tablas.expenses) anotar('comprobantes', g.receipt_path)
+  for (const f of [...tablas.validated_uploads, ...tablas.legacy_receipts]) anotar(f.bucket, f.path)
+  for (const p of tablas.profiles) anotar('avatares', p.avatar_path)
+
+  const entradas: EntradaZip[] = []
+  const noIncluidos: ArchivoNoIncluido[] = []
+  const pendientes = Object.entries(rutas).flatMap(([bucket, s]) => [...s].map((ruta) => ({ bucket, ruta })))
+  for (const [i, { bucket, ruta }] of pendientes.entries()) {
+    signal.throwIfAborted()
+    progreso(`Descargando archivos… ${i + 1} de ${pendientes.length}`)
+    const { data, error } = await supabase.storage.from(bucket).download(ruta)
+    if (error || !data) noIncluidos.push({ bucket, ruta, motivo: 'El archivo ya no existe o no está disponible para descarga (pendiente, rechazado o en cuarentena).' })
+    else entradas.push({ nombre: `archivos/${bucket}/${ruta}`, datos: new Uint8Array(await data.arrayBuffer()) })
+  }
+  signal.throwIfAborted()
+  progreso('Preparando archivo…')
+  const datos = {
+    aplicacion: MARCA.nombre,
+    exportado_en: new Date().toISOString(),
+    cuenta: {
+      id: u.id, correo: u.email ?? null, telefono: u.phone || null, creada_en: u.created_at, ultimo_acceso: u.last_sign_in_at ?? null,
+      correo_confirmado_en: u.email_confirmed_at ?? null, metadatos: u.user_metadata,
+      metodos_de_acceso: (u.identities ?? []).map((x) => ({ proveedor: x.provider, correo: (x.identity_data as { email?: string } | undefined)?.email ?? null, creado_en: x.created_at ?? null })),
+    },
+    tablas,
+  }
+  const indice = {
+    nota: 'datos.json contiene tu cuenta y tus registros; la carpeta archivos/ contiene tus comprobantes y tu foto. No incluye contraseñas, tokens ni claves.',
+    registros_por_tabla: Object.fromEntries(Object.entries(tablas).map(([t, f]) => [t, f.length])),
+    archivos_incluidos: entradas.map((e) => e.nombre),
+    archivos_no_incluidos: noIncluidos,
+  }
+  const texto = (v: unknown) => new TextEncoder().encode(JSON.stringify(v, null, 2))
+  return { zip: crearZip([{ nombre: 'indice.json', datos: texto(indice) }, { nombre: 'datos.json', datos: texto(datos) }, ...entradas]), archivos: entradas.length, noIncluidos }
+}
+
+/** Constancia de la exportación en la trazabilidad de la cuenta. No bloquea ni deshace la descarga si falla. */
+export async function registrarExportacion(tipo: 'csv' | 'respaldo' | 'completa'): Promise<void> {
+  try {
+    await supabase.rpc('registrar_exportacion', { p_tipo: tipo })
+  } catch {
+    /* la descarga ya ocurrió */
+  }
 }

@@ -21,5 +21,7 @@ export default defineConfig({
     command: 'npm run dev',
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: true,
+    // Habilita los botones de Google y Facebook SOLO en las pruebas (sin credenciales: el retorno del proveedor se simula).
+    env: { VITE_OAUTH_PROVIDERS: 'google,facebook' },
   },
 })

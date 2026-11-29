@@ -16,6 +16,7 @@ const MENSAJES: Record<string, string> = {
   GD007: 'No se puede cerrar un período que aún no terminó.',
   GD008: 'Falta el importe de una plantilla.',
   GD009: 'La ruta del comprobante no es válida.',
+  GD010: 'El comprobante no pasó la validación del servidor. Vuelve a subirlo.',
   '23505': 'Ya existe un registro con ese nombre.',
   '23503': 'Esa opción está en uso o no es válida. Desactívala en lugar de eliminarla.',
   '23514': 'Algún dato no cumple las reglas de validación.',
@@ -26,7 +27,7 @@ export function esErrorDeRed(err: unknown): boolean {
   const e = err as PgLikeError | undefined
   if (!e) return false
   const msg = `${e.message ?? ''} ${e.name ?? ''}`
-  return /Failed to fetch|NetworkError|Load failed|fetch failed|AuthRetryableFetchError/i.test(msg)
+  return /Failed to fetch|NetworkError|Load failed|fetch failed|AuthRetryableFetchError|FunctionsFetchError|Failed to send a request/i.test(msg)
 }
 
 /** Mensaje comprensible para el usuario. Mantiene el texto del servidor cuando es una regla de negocio propia. */

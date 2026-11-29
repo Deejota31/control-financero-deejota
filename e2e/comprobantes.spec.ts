@@ -42,6 +42,44 @@ test.describe('Comprobantes: sin archivos huérfanos', () => {
     expect((await rest<unknown[]>(page, 'expenses?select=id&description=like.E2E%20fallo*')).length).toBe(0)
   })
 
+  test('validación con error 500 del servidor: el gasto no se guarda y el archivo no queda accesible (fail-closed)', async ({ page }) => {
+    await iniciarSesion(page)
+    const subidas: string[] = []
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/storage/v1/object/comprobantes/')) subidas.push(decodeURIComponent(r.url().split('/object/comprobantes/')[1])) })
+    await page.route('**/functions/v1/validate-upload', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'No se pudo validar el archivo.' }) }))
+    const desc = `E2E 500 ${sufijo()}`
+    const d = await abrirNuevoGasto(page, desc)
+    await d.getByText('Detalles adicionales').click()
+    await d.getByLabel('Comprobante').setInputFiles(PDF('recibo.pdf'))
+    await d.getByRole('button', { name: 'Guardar gasto' }).click()
+    await expect(d.getByRole('alert')).toBeVisible()
+    expect(subidas).toHaveLength(1)
+    expect((await rest<unknown[]>(page, `expenses?select=id&description=eq.${encodeURIComponent(desc)}`)).length).toBe(0)
+    expect(await existeComprobante(page, subidas[0])).toBe(false)
+  })
+
+  test('validación sin respuesta (conexión caída): no se guarda; al recuperarse se reintenta y recién entonces queda validado', async ({ page }) => {
+    await iniciarSesion(page)
+    const subidas: string[] = []
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/storage/v1/object/comprobantes/')) subidas.push(decodeURIComponent(r.url().split('/object/comprobantes/')[1])) })
+    await page.route('**/functions/v1/validate-upload', (route) => route.abort('connectionrefused'))
+    const desc = `E2E red ${sufijo()}`
+    const d = await abrirNuevoGasto(page, desc)
+    await d.getByText('Detalles adicionales').click()
+    await d.getByLabel('Comprobante').setInputFiles(PDF('recibo.pdf'))
+    await d.getByRole('button', { name: 'Guardar gasto' }).click()
+    await expect(d.getByRole('alert')).toBeVisible()
+    expect((await rest<unknown[]>(page, `expenses?select=id&description=eq.${encodeURIComponent(desc)}`)).length).toBe(0)
+    expect(await existeComprobante(page, subidas[0])).toBe(false) // pendiente: no se puede descargar
+    await page.unroute('**/functions/v1/validate-upload')
+    await d.getByRole('button', { name: 'Guardar gasto' }).click()
+    await expect(d).toBeHidden()
+    const [g] = await rest<{ receipt_path: string }[]>(page, `expenses?select=receipt_path&description=eq.${encodeURIComponent(desc)}`)
+    expect(g.receipt_path).toBe(subidas[0])
+    expect(subidas).toHaveLength(1) // el reintento reutiliza el mismo archivo
+    expect(await existeComprobante(page, g.receipt_path)).toBe(true)
+  })
+
   test('si el borrado compensatorio también falla, queda una tarea de limpieza que se reintenta y completa', async ({ page }) => {
     await iniciarSesion(page)
     let ruta = ''

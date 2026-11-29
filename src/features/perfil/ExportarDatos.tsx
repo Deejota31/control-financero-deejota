@@ -1,4 +1,4 @@
-import { Download, FileJson, FileSpreadsheet } from 'lucide-react'
+import { Download, FileArchive, FileJson, FileSpreadsheet } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
@@ -9,10 +9,10 @@ import { nombreArchivo } from '@/domain/exportacion'
 import { descargar } from '@/lib/csv'
 import { mensajeDeError } from '@/lib/errors'
 import { toIso } from '@/lib/format'
-import { esCancelacion, generarCsvGastos, generarRespaldo } from './exportar'
+import { esCancelacion, generarCsvGastos, generarExportacionCompleta, generarRespaldo, registrarExportacion } from './exportar'
 import { usePerfil } from './usePerfil'
 
-type Tipo = 'csv' | 'json'
+type Tipo = 'csv' | 'json' | 'zip'
 
 export function ExportarDatos() {
   const perfil = usePerfil()
@@ -23,6 +23,7 @@ export function ExportarDatos() {
   const [activo, setActivo] = useState<Tipo | null>(null)
   const [progreso, setProgreso] = useState('')
   const [confirmarRespaldo, setConfirmarRespaldo] = useState(false)
+  const [incompletos, setIncompletos] = useState(0)
   const control = useRef<AbortController | null>(null)
 
   const rangoInvalido = Boolean(desde && hasta && desde > hasta)
@@ -38,10 +39,19 @@ export function ExportarDatos() {
         const csv = await generarCsvGastos({ incluirAnulados, desde: desde || undefined, hasta: hasta || undefined }, ac.signal, setProgreso)
         descargar(nombreArchivo('gastos', hoy), csv)
         toast.success('Exportación de gastos lista.')
+        void registrarExportacion('csv')
+      } else if (tipo === 'zip') {
+        setIncompletos(0)
+        const r = await generarExportacionCompleta(ac.signal, setProgreso)
+        descargar(nombreArchivo('completa', hoy), r.zip, 'application/zip')
+        setIncompletos(r.noIncluidos.length)
+        toast.success('Exportación completa lista.')
+        void registrarExportacion('completa')
       } else {
         const r = await generarRespaldo(perfil.data ?? null, ac.signal, setProgreso)
         descargar(nombreArchivo('respaldo', hoy), JSON.stringify(r, null, 2), 'application/json')
         toast.success('Respaldo listo.')
+        void registrarExportacion('respaldo')
       }
     } catch (e) {
       if (esCancelacion(e)) toast.info('Exportación cancelada. No se descargó ningún archivo.')
@@ -102,6 +112,21 @@ export function ExportarDatos() {
           </div>
         </section>
       </div>
+
+      <section aria-labelledby="exp-zip" className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-pri-soft text-pri"><FileArchive className="size-5" aria-hidden="true" /></span>
+          <div>
+            <h3 id="exp-zip" className="font-display text-base font-bold">Todos mis datos (ZIP)</h3>
+            <p className="text-sm text-muted">Tu cuenta, todos tus registros, consentimientos, solicitudes, actividad y los archivos de tus comprobantes y tu foto. No incluye contraseñas ni claves.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" onClick={() => ejecutar('zip')} loading={activo === 'zip'} disabled={ocupado}><Download className="size-4" aria-hidden="true" /> Descargar todos mis datos</Button>
+          {activo === 'zip' && <Button variant="secondary" onClick={() => control.current?.abort()}>Cancelar</Button>}
+        </div>
+        {incompletos > 0 && <Alert tone="error">Archivos que no se pudieron incluir: {incompletos}. El detalle está en indice.json, dentro del ZIP.</Alert>}
+      </section>
 
       <div role="status" aria-live="polite" className="min-h-6 text-sm text-muted">{ocupado ? progreso : ''}</div>
       <p className="text-xs text-muted">La exportación puede tardar. Puedes seguir usando la aplicación o cancelarla.</p>

@@ -180,12 +180,16 @@ test.describe('Gastos', () => {
 
     // ordenar por importe ascendente
     await page.getByRole('button', { name: /^Importe/ }).click()
-    await expect(page).toHaveURL(/orden=monto/) // el segundo clic debe ver ya el estado nuevo
+    await expect(page).toHaveURL(/orden=monto/)
+    // El segundo clic debe ver ya el estado nuevo en PANTALLA: la dirección del navegador cambia antes de que la tabla se vuelva a dibujar.
+    await expect(page.getByRole('columnheader', { name: /^Importe/ })).toHaveAttribute('aria-sort', 'descending')
     await page.getByRole('button', { name: /^Importe/ }).click()
     await expect(page).toHaveURL(/dir=asc/)
     await expect(pag.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page') // cambiar el orden vuelve a la primera página
 
-    await page.waitForLoadState('networkidle') // la tabla ya muestra el orden nuevo, no los datos previos
+    // La tabla conserva las filas anteriores mientras llega el orden nuevo: hay que esperar a que termine, o se marcaría una fila que va a cambiar.
+    await expect(page.locator('[aria-busy="false"]').filter({ has: page.getByRole('table') })).toBeVisible()
+    await page.waitForLoadState('networkidle')
     // selección múltiple y exportación de la selección
     await page.getByRole('checkbox', { name: /^Seleccionar / }).nth(1).check()
     await page.getByRole('checkbox', { name: /^Seleccionar / }).nth(2).check()

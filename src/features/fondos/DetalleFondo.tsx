@@ -276,7 +276,7 @@ export function DetalleFondo({ tarjeta, periodo, cerrado, asignaciones, gastos, 
                             )}
                           </span>
                           <span className="num col-start-2 row-start-1 text-right @min-[44rem]:col-start-5">
-                            <span className="block font-bold">{formatOriginal(Number(a.amount), tarjeta.moneda)}</span>
+                            <span className="block font-bold">{formatOriginal(Number(a.fund_amount ?? a.amount), tarjeta.moneda)}</span>
                             {parcial && <span className="block text-[11px] leading-tight text-muted">total {formatSoles(Number(g.amount))}</span>}
                           </span>
                         </div>
@@ -295,7 +295,7 @@ export function DetalleFondo({ tarjeta, periodo, cerrado, asignaciones, gastos, 
                             </div>
                             <div className="flex min-w-0 flex-col gap-1.5">
                               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted">Distribución financiera</h4>
-                              <p><span className="text-muted">Gasto total:</span> <b className="num">{formatSoles(Number(g.amount))}</b>{parcial && <span className="text-muted"> · a este fondo <b className="num text-fg">{formatOriginal(Number(a.amount), tarjeta.moneda)}</b></span>}</p>
+                              <p><span className="text-muted">Gasto total:</span> <b className="num">{formatSoles(Number(g.amount))}</b>{parcial && <span className="text-muted"> · a este fondo <b className="num text-fg">{formatOriginal(Number(a.fund_amount ?? a.amount), tarjeta.moneda)}</b></span>}</p>
                               <ul className="flex flex-col gap-1">
                                 {f.reparto.map((r) => (
                                   <li key={r.fund_id} className="flex items-center justify-between gap-3 rounded-md bg-surface-2/60 px-2.5 py-1 ring-1 ring-inset ring-line">

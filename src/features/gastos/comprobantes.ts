@@ -20,6 +20,19 @@ function guardarCola(paths: string[]) {
   }
 }
 
+/**
+ * Elimina de Storage un archivo del hogar. Storage oculta los archivos pendientes de validación (ni su dueño los ve), así que `remove` no los alcanza:
+ * si no borró nada, se pide al servidor descartar la subida pendiente (nunca elimina un archivo ya validado).
+ */
+async function eliminar(path: string): Promise<void> {
+  const { data, error } = await supabase.storage.from(BUCKET).remove([path])
+  if (error) throw error
+  if (Array.isArray(data) && data.length === 0) {
+    const { error: e2 } = await supabase.functions.invoke('validate-upload', { body: { bucket: BUCKET, path, accion: 'descartar' } })
+    if (e2) throw e2
+  }
+}
+
 /** Registra en el servidor una tarea de limpieza. Si ni eso es posible (sin red), queda en una cola local. */
 export async function registrarLimpieza(paths: string[], razon: Razon, demoraMin = 0): Promise<boolean> {
   try {
@@ -38,8 +51,7 @@ export async function registrarLimpieza(paths: string[], razon: Razon, demoraMin
  */
 export async function borrarArchivo(path: string, razon: Exclude<Razon, 'intencion'> = 'compensacion'): Promise<boolean> {
   try {
-    const { error } = await supabase.storage.from(BUCKET).remove([path])
-    if (error) throw error
+    await eliminar(path)
     return true
   } catch {
     await registrarLimpieza([path], razon)
@@ -69,8 +81,7 @@ export async function procesarLimpieza(): Promise<{ borrados: number; fallidos: 
   let ultimoError = ''
   for (const t of data) {
     try {
-      const r = await supabase.storage.from(BUCKET).remove([t.path])
-      if (r.error) throw r.error
+      await eliminar(t.path)
       hechos.push(t.id)
     } catch (e) {
       fallos.push(t.id)
