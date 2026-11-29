@@ -65,7 +65,7 @@ export function DetalleGasto({ g, nom, fondoPorId, formato, onClose, onEditar, o
     <Modal open onOpenChange={(o) => !o && onClose()} title={g.description} size="lg">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-gradient-to-r from-pri-soft to-surface p-4">
-          <TinteK color={cat?.color_css} className="size-14 rounded-2xl"><ItemIcon name={cat?.icon_key} color={cat?.color_css} className="size-6" /></TinteK>
+          <TinteK color={cat?.color_css} className="size-14 rounded-2xl"><ItemIcon name={sub?.icon_key ?? cat?.icon_key} color={cat?.color_css} className="size-6" /></TinteK>
           <div className="min-w-0 flex-1">
             <p className="text-sm text-muted">{cat?.name}{sub ? ` · ${sub.name}` : ''}</p>
             <p className={cn('num text-3xl font-bold leading-tight', anulado && 'text-muted line-through')}>{formatSoles(importe)}</p>

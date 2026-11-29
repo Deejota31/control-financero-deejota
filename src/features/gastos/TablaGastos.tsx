@@ -169,7 +169,7 @@ export function TablaGastos(p: Props) {
                   </td>
                   <td className="px-2">
                     <div className="flex items-center gap-2.5">
-                      <TinteK color={cat?.color_css} className="size-9 rounded-lg"><ItemIcon name={cat?.icon_key} color={cat?.color_css} /></TinteK>
+                      <TinteK color={cat?.color_css} className="size-9 rounded-lg"><ItemIcon name={sub?.icon_key ?? cat?.icon_key} color={cat?.color_css} /></TinteK>
                       <div className="min-w-0"><p className="truncate font-medium">{cat?.name}</p><p className="truncate text-xs text-muted"><span className="@min-[1150px]:hidden">{amb?.name} · </span>{sub?.name ?? '—'}</p></div>
                     </div>
                   </td>
@@ -236,7 +236,7 @@ export function TablaGastos(p: Props) {
                       <p className={cn('num shrink-0 pt-2 text-right text-base font-bold', anulado && 'line-through')}>{formatSoles(Number(g.amount))}{g.original_currency === 'USD' && <span className="block text-[11px] font-normal leading-tight text-muted">{formatOriginal(g.original_amount, 'USD')}</span>}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 pl-[3.25rem]">
-                      <ChipK color={cat?.color_css}><ItemIcon name={cat?.icon_key} className="size-3" /> {cat?.name}{sub ? ` › ${sub.name}` : ''}</ChipK>
+                      <ChipK color={cat?.color_css}><ItemIcon name={sub?.icon_key ?? cat?.icon_key} className="size-3" /> {cat?.name}{sub ? ` › ${sub.name}` : ''}</ChipK>
                       <ChipK color={amb?.color_css}>{amb?.name}</ChipK>
                       <ChipK color={med?.color_css}>{med?.name}</ChipK>
                       {anulado ? <ChipK color="muted">Anulado</ChipK> : <ChipsFondos g={g} fondoPorId={fondoPorId} />}

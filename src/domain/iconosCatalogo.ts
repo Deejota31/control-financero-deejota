@@ -3,6 +3,8 @@
  * para sugerir íconos y se prueba con Vitest). Los identificadores son estables y los guarda la base de datos
  * (`is_valid_icon`). Un mismo ícono usado en varios contextos aparece una sola vez: los demás usos son sinónimos de búsqueda.
  */
+import { ICONOS_AMPLIADOS } from './iconosAmpliados'
+
 export interface IconoCatalogo {
   id: string
   nombre: string
@@ -58,11 +60,23 @@ export const SECCIONES_ICONOS = [
   },
   {
     "id": "ocio",
-    "nombre": "Bebé, ocio y otros"
+    "nombre": "Bebé y ocio"
+  },
+  {
+    "id": "herramientas",
+    "nombre": "Herramientas"
+  },
+  {
+    "id": "naturaleza",
+    "nombre": "Mascotas y naturaleza"
+  },
+  {
+    "id": "otros",
+    "nombre": "Otros y símbolos"
   }
 ] as const
 
-export const ICONOS_CATALOGO: IconoCatalogo[] = [
+const ICONOS_BASE: IconoCatalogo[] = [
   { id: 'user', nombre: 'Persona', seccion: 'personas', palabras: ["persona","yo","personal","usuario","individual"] },
   { id: 'users', nombre: 'Familia', seccion: 'personas', palabras: ["familia","familiar","familiares","hogar familiar","grupo","padres","hijos"] },
   { id: 'briefcase', nombre: 'Trabajo', seccion: 'personas', palabras: ["trabajo","laboral","oficina","empleo","negocio","profesional","sueldo"] },
@@ -75,7 +89,7 @@ export const ICONOS_CATALOGO: IconoCatalogo[] = [
   { id: 'paw-print', nombre: 'Mascota', seccion: 'personas', palabras: ["mascota","mascotas","perro","gato","veterinario","veterinaria","animal"] },
   { id: 'utensils', nombre: 'Comida y almuerzo', seccion: 'alimentacion', palabras: ["alimentacion","comida","almuerzo","cena","cubiertos","menu","restaurante","comer"] },
   { id: 'coffee', nombre: 'Desayuno y café', seccion: 'alimentacion', palabras: ["desayuno","cafe","cafeteria","infusion","te","merienda"] },
-  { id: 'pizza', nombre: 'Delivery y pizza', seccion: 'alimentacion', palabras: ["pizza","delivery","pedido","pollo","comida rapida","para llevar"] },
+  { id: 'pizza', nombre: 'Pizza', seccion: 'alimentacion', palabras: ["pizza","pizzeria","comida rapida","para llevar"] },
   { id: 'cup-soda', nombre: 'Bebidas', seccion: 'alimentacion', palabras: ["bebida","bebidas","gaseosa","refresco","jugo","agua mineral","cerveza","trago"] },
   { id: 'candy', nombre: 'Antojos y dulces', seccion: 'alimentacion', palabras: ["antojo","antojos","dulce","dulces","golosina","chocolate","snack","snacks"] },
   { id: 'sandwich', nombre: 'Hamburguesa y sándwich', seccion: 'alimentacion', palabras: ["hamburguesa","sandwich","pan","bocadillo","hot dog"] },
@@ -183,6 +197,8 @@ export const ICONOS_CATALOGO: IconoCatalogo[] = [
   { id: 'circle-help', nombre: 'Por clasificar', seccion: 'ocio', palabras: ["por clasificar","pendiente","sin clasificar","duda","varios","desconocido"] },
   { id: 'shapes', nombre: 'Otros', seccion: 'ocio', palabras: ["otros","otro","miscelaneo","diversos","general","varios gastos"] },
 ]
+
+export const ICONOS_CATALOGO: IconoCatalogo[] = [...ICONOS_BASE, ...ICONOS_AMPLIADOS]
 
 /** Claves guardadas antes de este catálogo que siguen siendo válidas: se mapean al ícono actual (o se conservan tal cual). */
 export const ALIAS_ICONOS: Record<string, string> = { home: 'house' }

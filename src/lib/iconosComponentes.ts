@@ -122,6 +122,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
+import { COMPONENTES_AMPLIADOS } from './iconosComponentesAmpliados'
 
 /** Componente de lucide-react de cada identificador estable (resuelve los nombres que cambiaron en la versión instalada). */
 export const COMPONENTES_ICONO: Record<string, LucideIcon> = {
@@ -246,4 +247,5 @@ export const COMPONENTES_ICONO: Record<string, LucideIcon> = {
   'shapes': Shapes,
   tag: Tag,
   'circle-ellipsis': CircleEllipsis,
+  ...COMPONENTES_AMPLIADOS,
 }

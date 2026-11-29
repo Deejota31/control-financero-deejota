@@ -265,7 +265,7 @@ export function DetalleFondo({ tarjeta, periodo, cerrado, asignaciones, gastos, 
                             <span className="min-w-0 break-words font-semibold">{g.description}<span className="sr-only">. {abierto ? 'Ocultar' : 'Ver'} detalle</span></span>
                           </button>
                           <span className="col-span-2 row-start-3 flex min-w-0 flex-wrap items-center gap-1 @min-[44rem]:col-span-1 @min-[44rem]:col-start-3 @min-[44rem]:row-start-1">
-                            <ChipK color={cat?.color_css}><ItemIcon name={cat?.icon_key} className="size-3" /> {cat?.name}{sub ? ` › ${sub.name}` : ''}</ChipK>
+                            <ChipK color={cat?.color_css}><ItemIcon name={sub?.icon_key ?? cat?.icon_key} className="size-3" /> {cat?.name}{sub ? ` › ${sub.name}` : ''}</ChipK>
                             <span className="text-xs text-muted">{med?.name}</span>
                           </span>
                           <span className="col-start-2 row-start-2 justify-self-end @min-[44rem]:col-start-4 @min-[44rem]:row-start-1 @min-[44rem]:justify-self-start">
