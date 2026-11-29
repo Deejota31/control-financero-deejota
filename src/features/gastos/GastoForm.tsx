@@ -12,7 +12,8 @@ import { DatePicker } from '@/components/ui/DatePicker'
 import { Modal } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Field'
 import { SelectorChips } from '@/components/ui/SelectorChips'
-import { Pill, Skeleton } from '@/components/ui/States'
+import { ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { Cargando, SkTexto } from '@/components/ui/Skeletons'
 import { fechaEfectiva } from '@/domain/plantillas'
 import { cn } from '@/lib/cn'
 import { esErrorDeRed, mensajeDeError } from '@/lib/errors'
@@ -366,14 +367,14 @@ export function GastoForm({ modo, gasto, plantilla, mes, orden, inicial, onClose
 
           {/* Cascada: cada paso aparece al elegir el anterior, con el icono, el color y el orden del Catálogo. */}
           <div className="flex min-w-0 flex-col gap-3">
-            <CampoChips etiqueta="Ámbito" error={errors.ambito_id?.message}>
+            {catalogo.isPending ? <Cargando etiqueta="Cargando catálogo"><SkTexto lineas={3} /></Cargando> : catalogo.isError ? <ErrorState message="No se pudo cargar el catálogo." onRetry={catalogo.refetch} /> : <CampoChips etiqueta="Ámbito" error={errors.ambito_id?.message}>
               {(id) => (
                 <Controller control={control} name="ambito_id" render={({ field }) => (
                   <SelectorChips etiqueta="Ámbito" items={catalogo.ambitos} value={field.value} invalido={Boolean(errors.ambito_id)} descritoPor={id}
                     onChange={(x) => { field.onChange(x); setValue('categoria_id', ''); setValue('subcategoria_id', '') }} />
                 )} />
               )}
-            </CampoChips>
+            </CampoChips>}
 
             {v.ambito_id ? (
               <div className="paso-cascada">

@@ -1,3 +1,5 @@
+import { ErrorState } from '@/components/ui/States'
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Hint } from '@/components/ui/Hint'
@@ -72,6 +74,7 @@ export function RankingTendencia({ catalogo, filtros, hoy, seleccionar }: Props)
     return undefined
   }
   const datos = q.data
+  const hayFiltros = Boolean(filtros.ambito || filtros.categoria || filtros.subcategoria || filtros.medio || filtros.tipo || filtros.dia)
   const r = useMemo(() => (datos ? ranking(datos.actual, datos.historico, dim, filtros, { desde: filtros.desde, hasta: filtros.hasta, hoy }) : null), [datos, dim, filtros, hoy])
 
   return (
@@ -80,7 +83,9 @@ export function RankingTendencia({ catalogo, filtros, hoy, seleccionar }: Props)
       descripcion={r ? (r.comparable ? `Tendencia de 6 meses${r.parcial ? ' · referencia prorrateada al mes en curso' : ''}` : 'Comparación histórica solo con un mes completo o el mes en curso.') : undefined}
       derecha={<Chips dim={dim} setDim={setDim} />}
     >
-      {q.isError ? <p className="text-sm text-bad">No se pudo cargar el ranking.</p> : q.isPending || !r ? <p className="text-sm text-muted" role="status">Cargando…</p> : r.items.length === 0 ? <p className="text-sm text-muted">Sin gastos con estos filtros.</p> : (
+      {q.isError ? <ErrorState message="No se pudo cargar el ranking." onRetry={() => void q.refetch()} /> : q.isPending || !r ? <Cargando etiqueta="Cargando ranking"><SkFilas n={5} /></Cargando> : r.items.length === 0 ? (
+        <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-line px-4 text-center text-sm text-muted"><p>{hayFiltros ? 'Sin gastos con estos filtros.' : 'Todavía no hay movimientos en este período.'}</p></div>
+      ) : (
         <ol aria-label="Ranking" className="flex flex-col gap-0.5">
           {r.items.slice(0, 5).map((it, i) => {
             const x = info(dim, it.id), sel = filtros[dim] === it.id, col = colorVar(x?.color_css ?? ''), cx = ctx(dim, it.id), dup = r.items.filter((o) => info(dim, o.id)?.name === x?.name).length > 1

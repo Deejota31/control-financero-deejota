@@ -1,10 +1,11 @@
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Combobox } from '@/components/ui/Combobox'
 import { Field } from '@/components/ui/Field'
-import { ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { ErrorState, Pill } from '@/components/ui/States'
 import { formatFecha } from '@/lib/format'
 import { ETIQUETA_ESTADO, MAX_DETALLE, TIPOS_SOLICITUD, estaAbierta, mensajeSolicitud, useAccionSolicitud, useSolicitudes, type TipoSolicitud } from './derechos'
 
@@ -40,7 +41,7 @@ export function SolicitudesDatos() {
         <Button type="submit" className="w-fit" loading={crear.isPending} disabled={!detalle.trim()}>Enviar solicitud</Button>
       </form>
 
-      {solicitudes.isPending ? <Skeleton className="h-16" /> : solicitudes.isError ? (
+      {solicitudes.isPending ? <Cargando etiqueta="Cargando solicitudes"><SkFilas n={2} /></Cargando> : solicitudes.isError ? (
         <ErrorState message="No se pudieron cargar tus solicitudes." onRetry={() => void solicitudes.refetch()} />
       ) : solicitudes.data.length === 0 ? (
         <p className="text-sm text-muted">No tienes solicitudes registradas.</p>

@@ -1,3 +1,4 @@
+import { Cargando, SkTexto } from '@/components/ui/Skeletons'
 import { KeyRound, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Field'
 import { PasswordInput } from '@/components/ui/PasswordInput'
-import { Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useCaptcha } from '@/features/auth/useCaptcha'
 import { usePerfil } from '@/features/perfil/usePerfil'
@@ -24,7 +24,7 @@ export function EliminarCuenta() {
   return (
     <section aria-labelledby="priv-baja" className="flex flex-col gap-2">
       <h3 id="priv-baja" className="font-display text-base font-bold">Eliminar mi cuenta</h3>
-      {habilitada.isPending ? <Skeleton className="h-10" /> : habilitada.data ? (
+      {habilitada.isPending ? <Cargando etiqueta="Cargando"><SkTexto /></Cargando> : habilitada.data ? (
         <>
           <p className="text-sm text-muted">Borra tu cuenta, tu hogar, tus gastos, fondos, eventos y archivos. No se puede deshacer.</p>
           <Button variant="secondary" className="w-fit text-bad" onClick={() => setAbierto(true)}><Trash2 className="size-4" aria-hidden="true" /> Eliminar mi cuenta</Button>

@@ -72,6 +72,26 @@ export function variacion(actual: number, anterior: number): number | null {
   return round2(((actual - anterior) / anterior) * 100)
 }
 
+export interface TextoVariacion {
+  valor: string
+  /** Porcentaje calculado; null cuando no hay comparación posible. */
+  pct: number | null
+  motivo: 'dia' | 'sin-periodo' | 'sin-base' | 'calculada'
+}
+
+/**
+ * Cómo se presenta la variación frente al período anterior (el cálculo es el de `variacion`). Sin período válido no hay comparación; si los dos tramos
+ * están en cero la variación es 0 %; si solo el anterior está en cero no existe base y no se divide entre cero.
+ */
+export function textoVariacion(e: { diaElegido: boolean; comparable: boolean; actual: number; anterior: number }): TextoVariacion {
+  if (e.diaElegido) return { valor: 'No aplica', pct: null, motivo: 'dia' }
+  if (!e.comparable) return { valor: 'Sin datos comparables', pct: null, motivo: 'sin-periodo' }
+  if (e.anterior <= 0 && e.actual <= 0) return { valor: '0%', pct: 0, motivo: 'calculada' }
+  const pct = variacion(e.actual, e.anterior)
+  if (pct === null) return { valor: 'Sin base comparable', pct: null, motivo: 'sin-base' }
+  return { valor: `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`, pct, motivo: 'calculada' }
+}
+
 export interface PuntoDiario {
   fecha: string
   dia: number

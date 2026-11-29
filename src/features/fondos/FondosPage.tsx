@@ -1,3 +1,4 @@
+import { Cargando, SkFilas, SkFiltros, SkResumen } from '@/components/ui/Skeletons'
 import { Banknote, BookmarkPlus, CalendarCheck, Copy, Percent, Plus, Search, TriangleAlert, Wallet } from 'lucide-react'
 import { useMemo, useState, type ComponentType } from 'react'
 import { useSearchParams } from 'react-router'
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, Modal } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { MoneyInput } from '@/components/ui/MoneyInput'
-import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState } from '@/components/ui/States'
 import { BarraFiltros, CeldaFiltro } from '@/components/ui/BarraFiltros'
 import { Combobox } from '@/components/ui/Combobox'
 import { useHoy } from './useHoy'
@@ -194,11 +195,11 @@ export function FondosPage() {
 
   if (cargando) {
     return (
-      <div className="@container flex w-full min-w-0 flex-col gap-4" role="status" aria-label="Cargando fondos">
-        <Skeleton className="h-12 w-full" />
-        <div className="grid gap-3 sm:grid-cols-3"><Skeleton className="h-20" /><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
-        <Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" />
-      </div>
+      <Cargando etiqueta="Cargando fondos" className="@container">
+        <SkFiltros n={3} />
+        <SkResumen n={3} className="lg:grid-cols-3" />
+        <SkFilas n={4} />
+      </Cargando>
     )
   }
   if (falla || !periodo.data || !datos) return <ErrorState message="No se pudieron cargar los fondos." onRetry={refrescarTodo} />
@@ -367,7 +368,7 @@ function Kpi({ etiqueta, valor, nota, tono, icono: Icono }: { etiqueta: string; 
       <span className={cn('hidden size-9 shrink-0 place-items-center rounded-lg min-[440px]:grid', tono === 'bad' ? 'bg-bad-soft text-bad' : 'bg-pri-soft text-pri')}><Icono className="size-[18px]" aria-hidden="true" /></span>
       <div className="min-w-0">
         <span className="block text-xs text-muted">{etiqueta}</span>
-        <span className={cn('num block text-lg font-semibold leading-tight', tono === 'bad' && 'text-bad', tono === 'ok' && 'text-ok')}>{valor}</span>
+        <span className="num block text-lg font-semibold leading-tight text-valor">{valor}</span>
         <span className="block text-[11px] leading-snug text-muted">{nota}</span>
       </div>
     </div>

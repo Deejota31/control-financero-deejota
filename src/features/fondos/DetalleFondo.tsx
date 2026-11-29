@@ -204,8 +204,8 @@ export function DetalleFondo({ tarjeta, periodo, cerrado, asignaciones, gastos, 
           <dl className="grid grid-cols-2 gap-2 text-sm @min-[32rem]:grid-cols-4">
             <div className="min-w-0"><dt className="text-xs text-muted">Asignado</dt><dd className="num truncate font-semibold">{formatOriginal(tarjeta.resumen.asignado, tarjeta.moneda)}</dd></div>
             <div className="min-w-0"><dt className="text-xs text-muted">Consumido</dt><dd className="num truncate font-semibold">{formatOriginal(tarjeta.resumen.consumido, tarjeta.moneda)}</dd></div>
-            <div className="min-w-0"><dt className="text-xs text-muted">{excedido ? 'Excedido' : 'Disponible'}</dt><dd className={cn('num truncate font-semibold', excedido && 'text-bad')}>{formatOriginal(Math.abs(tarjeta.resumen.disponible), tarjeta.moneda)}</dd></div>
-            <div className="min-w-0"><dt className="text-xs text-muted">Uso</dt><dd className={cn('num truncate font-semibold', excedido && 'text-bad')}>{pct}%</dd></div>
+            <div className="min-w-0"><dt className="text-xs text-muted">{excedido ? 'Excedido' : 'Disponible'}</dt><dd className="num truncate font-semibold text-valor">{formatOriginal(Math.abs(tarjeta.resumen.disponible), tarjeta.moneda)}</dd></div>
+            <div className="min-w-0"><dt className="text-xs text-muted">Uso</dt><dd className="num truncate font-semibold text-valor">{pct}%</dd></div>
           </dl>
           <span className="h-2 overflow-hidden rounded-full bg-surface ring-1 ring-inset ring-line" role="progressbar" aria-label={`Consumo de ${tarjeta.nombre}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
             <span className={cn('block h-full rounded-full', excedido ? 'bg-bad' : 'bg-pri')} style={{ width: `${pct}%` }} />

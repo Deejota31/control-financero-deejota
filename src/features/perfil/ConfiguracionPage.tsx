@@ -1,3 +1,4 @@
+import { Cargando, SkPerfil } from '@/components/ui/Skeletons'
 import * as Tabs from '@radix-ui/react-tabs'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, CheckCircle2, Download, History, Home, LockKeyhole, LogOut, Moon, ShieldCheck, Sun, User, type LucideIcon } from 'lucide-react'
@@ -88,7 +89,7 @@ function PerfilForm() {
     ),
   )
 
-  if (perfil.isPending) return <div role="status" aria-label="Cargando perfil" className="flex flex-col gap-3"><div className="h-9 animate-pulse rounded-md bg-surface-2" /><div className="h-9 animate-pulse rounded-md bg-surface-2" /></div>
+  if (perfil.isPending) return <Cargando etiqueta="Cargando perfil"><SkPerfil /></Cargando>
   if (perfil.isError) return <div className="flex flex-col gap-3"><Alert tone="error">No se pudo cargar tu perfil.</Alert><Button variant="secondary" className="w-fit" onClick={() => perfil.refetch()}>Reintentar</Button></div>
 
   return (

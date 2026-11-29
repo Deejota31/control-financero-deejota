@@ -1,10 +1,11 @@
+import { Cargando, SkFormulario } from '@/components/ui/Skeletons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Field'
-import { ErrorState, Skeleton } from '@/components/ui/States'
+import { ErrorState } from '@/components/ui/States'
 import { mensajeDeError } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
 import { useHogar } from '@/features/dashboard/useDashboard'
@@ -25,7 +26,7 @@ export function DatosHogar() {
 
   return (
     <div className="flex flex-col gap-4">
-      {hogar.isPending ? <Skeleton className="h-10" /> : hogar.isError ? <ErrorState message="No se pudo cargar el hogar." onRetry={() => hogar.refetch()} /> : (
+      {hogar.isPending ? <Cargando etiqueta="Cargando hogar"><SkFormulario campos={1} columnas={false} /></Cargando> : hogar.isError ? <ErrorState message="No se pudo cargar el hogar." onRetry={() => hogar.refetch()} /> : (
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
