@@ -180,7 +180,9 @@ test.describe('Gastos', () => {
 
     // ordenar por importe ascendente
     await page.getByRole('button', { name: /^Importe/ }).click()
-    await expect(page).toHaveURL(/orden=monto/) // el segundo clic debe ver ya el estado nuevo
+    await expect(page).toHaveURL(/orden=monto/)
+    // El segundo clic debe ver ya el estado nuevo en PANTALLA: la dirección del navegador cambia antes de que la tabla se vuelva a dibujar.
+    await expect(page.getByRole('columnheader', { name: /^Importe/ })).toHaveAttribute('aria-sort', 'descending')
     await page.getByRole('button', { name: /^Importe/ }).click()
     await expect(page).toHaveURL(/dir=asc/)
     await expect(pag.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page') // cambiar el orden vuelve a la primera página
