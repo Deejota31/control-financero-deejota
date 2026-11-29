@@ -13,7 +13,13 @@ const EXTENSIONES: Record<TipoArchivo, string[]> = {
 }
 
 const empieza = (b: Uint8Array, desde: number, ...v: number[]) => v.every((x, i) => b[desde + i] === x)
-const texto = (b: Uint8Array, desde: number, hasta: number) => String.fromCharCode(...b.subarray(desde, hasta))
+/** Un carácter por byte, por tramos: pasar el archivo entero como argumentos desborda la pila (un PDF de ~300 KB ya bastaba). */
+function texto(b: Uint8Array, desde: number, hasta: number): string {
+  const parte = b.subarray(desde, hasta)
+  let salida = ''
+  for (let i = 0; i < parte.length; i += 0x8000) salida += String.fromCharCode(...parte.subarray(i, i + 0x8000))
+  return salida
+}
 
 export function detectarTipo(b: Uint8Array): TipoArchivo | null {
   if (empieza(b, 0, 0xff, 0xd8, 0xff)) return 'image/jpeg'

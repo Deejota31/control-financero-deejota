@@ -117,4 +117,14 @@ export async function pruebasReservasIntegridad(c) {
   const cuarSinPermiso = await rpc(A, 'listar_cuarentena_pendiente', {})
   const mantCuar = await purga(SERVICIO, {})
   comprobar('CUAR-mantenimiento', 'el mantenimiento mueve las cuarentenas pendientes sin borrarlas; el cliente no puede consultarlas', cuarSinPermiso.estado >= 400 && mantCuar.estado === 200 && !existe(rPend) && existe(rPend + '.cuarentena') && (await dl(A, rPend + '.cuarentena')).estado >= 400, cuarSinPermiso.estado + '/' + mantCuar.estado)
+
+  // Comprobantes de tamaño real: el servidor debe validar PDF grandes, hasta casi el máximo de 5 MiB (un escaneo normal supera los 300 KB)
+  for (const [kb, id] of [[300, "GRANDE-300KB"], [5000, "GRANDE-5MB"]]) {
+    const grande = Buffer.alloc(kb * 1024, 65); grande.write("%PDF-1.4" + String.fromCharCode(10), 0); grande.write(String.fromCharCode(10) + "%%EOF", grande.length - 6)
+    const r = nueva(hidA)
+    await sube(A, r, grande)
+    const v = await valida(A, r)
+    const bajado = await dl(A, r)
+    comprobar(id, "un PDF de " + kb + " KB se valida y se descarga idéntico", v.estado === 200 && bajado.estado === 200 && sha256(bajado.buf) === sha256(grande), v.estado + "/" + bajado.estado)
+  }
 }

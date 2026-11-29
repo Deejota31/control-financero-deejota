@@ -25,6 +25,24 @@ describe('validarArchivo (servidor)', () => {
     expect(validarArchivo(png, 'image/png', 'a/b/1.png', MAX, TODOS)).toEqual({ ok: true, mime: 'image/png' })
     expect(validarArchivo(webp(), 'image/webp', 'a/b/1.webp', MAX, TODOS)).toEqual({ ok: true, mime: 'image/webp' })
   })
+  it('acepta PDF e imágenes grandes (hasta el máximo) y sigue detectando contenido activo al final', () => {
+    const grande = (cola: string, bytes = MAX) => {
+      const b = new Uint8Array(bytes).fill(0x41)
+      b.set(enc('%PDF-1.4\n'), 0)
+      b.set(enc(cola), b.length - cola.length)
+      return b
+    }
+    for (const tam of [300 * 1024, 1048576, MAX]) expect(validarArchivo(grande('\n%%EOF', tam), 'application/pdf', 'a/b/1.pdf', MAX, TODOS), String(tam)).toEqual({ ok: true, mime: 'application/pdf' })
+    expect(validarArchivo(grande('/JavaScript\n%%EOF'), 'application/pdf', 'a/b/1.pdf', MAX, TODOS)).toMatchObject({ ok: false, motivo: 'contenido_activo' })
+    // La marca partida justo entre dos tramos de lectura también se detecta
+    const partido = grande('\n%%EOF')
+    partido.set(enc('/JavaScript '), 0x8000 - 4)
+    expect(validarArchivo(partido, 'application/pdf', 'a/b/1.pdf', MAX, TODOS)).toMatchObject({ ok: false, motivo: 'contenido_activo' })
+    const foto = new Uint8Array(2 * 1048576).fill(9)
+    foto.set(jpeg.subarray(0, jpeg.length - 2), 0)
+    foto.set([0xff, 0xd9], foto.length - 2)
+    expect(validarArchivo(foto, 'image/jpeg', 'a/b/1.jpg', MAX, TODOS)).toEqual({ ok: true, mime: 'image/jpeg' })
+  })
   it('rechaza HTML y SVG disfrazados de PDF o imagen', () => {
     expect(validarArchivo(enc('<html><script>alert(1)</script></html>'), 'application/pdf', 'a/b/1.pdf', MAX, TODOS)).toMatchObject({ ok: false, motivo: 'tipo' })
     expect(validarArchivo(enc('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), 'image/png', 'a/b/1.png', MAX, TODOS)).toMatchObject({ ok: false, motivo: 'tipo' })
