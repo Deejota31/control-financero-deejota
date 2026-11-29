@@ -8,6 +8,7 @@ $pasos = @{
   'respaldar' = @{ ruta = 'scripts/produccion/respaldar.mjs'; conToken = $false }
   'aplicar'   = @{ ruta = 'scripts/produccion/aplicar.mjs'; conToken = $false }
   'funciones' = @{ ruta = 'scripts/produccion/funciones.mjs'; conToken = $true }
+  'tareas'    = @{ ruta = 'scripts/produccion/tareas.mjs'; conToken = $false }
 }
 if (-not $pasos.ContainsKey($Paso)) { Write-Host "DENEGADO: '$Paso' no esta en la lista." -ForegroundColor Red; exit 2 }
 $destino = if ($Staging) { 'staging' } else { 'produccion' }

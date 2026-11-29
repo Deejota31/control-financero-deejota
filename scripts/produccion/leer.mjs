@@ -1,6 +1,6 @@
 // SOLO LECTURA (impuesta por el servidor): qué migraciones tiene el destino, cuáles faltan, estado de las de fondos y volumen de datos.
 import { readFileSync } from 'node:fs'
-import { destino, historial, manejarErrores, migraciones, version } from './lib.mjs'
+import { PRIVILEGIOS, destino, historial, manejarErrores, migraciones, propietarios, version } from './lib.mjs'
 
 const D = destino(); manejarErrores(D)
 console.log(`Destino: ${D.nombre}${D.ref ? ` (${D.ref})` : ''} · SOLO LECTURA`)
@@ -28,4 +28,6 @@ for (const t of ['auth.users', 'public.households', 'public.expenses', 'public.f
 }
 console.log(`  buckets: ${D.leer("select coalesce(string_agg(id || (case when public then ' (PÚBLICO)' else ' (privado)' end), ', '), 'ninguno') from storage.buckets")}`)
 console.log(`  hogares con más de un miembro: ${D.leer('select count(*) from (select household_id from public.household_members group by 1 having count(*) > 1) x')}`)
+console.log('Permisos necesarios (propietario de la base / de public: ' + propietarios(D) + '):')
+for (const [nombre, q] of PRIVILEGIOS) console.log('  ' + (D.leer(q) === 't' ? '✔' : '✘') + ' ' + nombre)
 process.exit(prefijo && !ajenas.length ? 0 : 1)

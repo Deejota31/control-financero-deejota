@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { variablesPg } from '../lib/io-destino.mjs'
-import { carpetaRespaldos, columnasActuales, destino, diferencias, dk, historial, huella, manejarErrores } from './lib.mjs'
+import { PRIVILEGIOS, carpetaRespaldos, columnasActuales, destino, diferencias, dk, historial, huella, manejarErrores, propietarios } from './lib.mjs'
 
 const D = destino(); manejarErrores(D)
 if (D.nombre === 'ensayo') { console.error('✘ El respaldo se toma del destino real o de staging.'); process.exit(2) }
@@ -62,7 +62,9 @@ marca(diferencias(antes, huella(D, columnas)).length === 0, 'los datos no cambia
 console.log('Restaurando en una base desechable local…')
 const local = (bd, sql) => { const x = dk(['psql', '-U', 'supabase_admin', '-d', bd, '-v', 'ON_ERROR_STOP=1', '-q', '-tA', '-c', sql]); if (x.status !== 0) throw new Error(x.stderr.split('\n')[0]); return x.stdout.trim() }
 local('postgres', `drop database if exists ${COPIA}`)
-local('postgres', `create database ${COPIA} template template0`)
+// La copia debe tener los mismos propietarios que el origen: de ellos dependen los permisos que usarán las migraciones en el ensayo.
+const [duenoBd, duenoPublic] = propietarios(D).split('/')
+local('postgres', `create database ${COPIA} template template0 owner "${duenoBd}"`)
 const extensiones = D.leer("select string_agg(e.extname, ',') from pg_extension e join pg_namespace n on n.oid = e.extnamespace where n.nspname = 'extensions'").split(',').filter(Boolean)
 local(COPIA, 'create schema extensions; drop schema public cascade; grant usage on schema extensions to public')
 for (const x of new Set(['pgcrypto', 'uuid-ossp', ...extensiones])) {
@@ -76,6 +78,7 @@ const texto = dk(['pg_restore', '-f', '-'], { input: volcado, binario: true })
 if (texto.status !== 0) throw new Error('el volcado no se puede leer')
 const guion = texto.stdout.toString('utf8').split('\n').filter((l) => !/^ALTER TABLE .* ALTER COLUMN .* SET \(pg_attver=\d+\);\r?$/.test(l)).join('\n')
 const rest = dk(['psql', '-U', 'supabase_admin', '-d', COPIA, '-q'], { input: guion })
+local(COPIA, `alter schema public owner to "${duenoPublic}"`)
 const errores = String(rest.stderr ?? '').split('\n').filter((l) => /\bERROR:/.test(l))
 writeFileSync(join(dir, 'restauracion.log'), String(rest.stderr ?? ''))
 console.log(`ℹ errores al restaurar: ${errores.length}${errores.length ? ` (detalle en restauracion.log): ${[...new Set(errores.map((e) => e.replace(/^.*ERROR:\s*/, '')))].slice(0, 6).join(' | ')}` : ''}`)
@@ -87,6 +90,9 @@ const dif = diferencias(antes, huella(C, columnas))
 marca(dif.length === 0, `la copia restaurada es idéntica en contenido (${Object.keys(columnas).length} tablas por huella)${dif.length ? ` · difieren: ${dif.map((d) => d.tabla).join(', ')}` : ''}`)
 const reglas = (X) => X.leer("select (select count(*) from pg_policies where schemaname in ('public','storage')) || '/' || (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') || '/' || (select count(*) from pg_trigger where not tgisinternal and tgrelid::regclass::text in ('auth.users','storage.objects','expenses','funds'))")
 marca(reglas(D) === reglas(C), `políticas/funciones/disparadores restaurados: ${reglas(C)} (origen ${reglas(D)})`)
+
+const permisos = PRIVILEGIOS.filter(([, q]) => D.leer(q) !== C.leer(q)).map(([n]) => n)
+marca(permisos.length === 0, `la copia tiene los mismos permisos que el origen para migrar${permisos.length ? `: difiere en ${permisos.join(', ')}` : ''}`)
 
 writeFileSync(join(dir, 'manifiesto.json'), JSON.stringify({ fecha: new Date().toISOString(), destino: D.nombre, proyecto: D.ref, verificado: fallos === 0, historial: historial(D), esquemas, volcado: { bytes: volcado.length, sha256: createHash('sha256').update(volcado).digest('hex') }, archivos: lista, columnas, huella: antes, copia: COPIA, ensayo: null }, null, 2))
 console.log(`\nRespaldo en ${dir}`)

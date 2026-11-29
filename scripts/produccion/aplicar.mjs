@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cli } from '../staging/lib/objetivo.mjs'
 import { migracionesDelDryRun } from '../staging/lib/solo-lectura.mjs'
-import { columnasActuales, destino, diferencias, historial, huella, manejarErrores, migraciones, ultimoRespaldo, version } from './lib.mjs'
+import { PRIVILEGIOS, columnasActuales, destino, diferencias, historial, huella, manejarErrores, migraciones, ultimoRespaldo, version } from './lib.mjs'
 
 const D = destino(); manejarErrores(D)
 const origen = D.nombre === 'ensayo' ? process.argv.find((a) => a.startsWith('--respaldo-de='))?.slice(14) : D.nombre
@@ -27,6 +27,7 @@ if (D.nombre !== 'ensayo') {
 }
 const pendientes = archivos.filter((f) => !aplicadas.includes(version(f)))
 console.log(`Destino: ${D.nombre} · aplicadas ${aplicadas.length} · pendientes ${pendientes.length}`)
+for (const [nombre, q] of PRIVILEGIOS) if (D.leer(q) !== 't') parar('falta el privilegio: ' + nombre + '.')
 const vistos = new Set()
 for (const f of pendientes) {
   const columnas = columnasActuales(D)

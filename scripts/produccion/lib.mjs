@@ -38,6 +38,16 @@ export function ultimoRespaldo(nombre) {
   return l.length ? join(c, l.at(-1)) : null
 }
 
+/** Privilegios que necesitan las migraciones. Se consultan antes de aplicar nada: si falta alguno, no se intenta ni se eleva ningún permiso. */
+export const PRIVILEGIOS = [
+  ['crear objetos en public', "select has_schema_privilege(current_user, 'public', 'create')"],
+  ['disparador sobre auth.users', "select has_table_privilege(current_user, 'auth.users', 'trigger')"],
+  ['disparador sobre auth.identities', "select has_table_privilege(current_user, 'auth.identities', 'trigger')"],
+  ['disparador sobre storage.objects', "select has_table_privilege(current_user, 'storage.objects', 'trigger')"],
+  ['crear buckets de Storage', "select has_table_privilege(current_user, 'storage.buckets', 'insert')"],
+]
+export const propietarios = (D) => D.leer("select (select pg_get_userbyid(datdba) from pg_database where datname = current_database()) || '/' || (select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'public')")
+
 export const migraciones = () => readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
 export const version = (f) => f.slice(0, 14)
 export function historial(D) {
