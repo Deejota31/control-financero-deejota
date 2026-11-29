@@ -21,11 +21,11 @@ const Chip = ({ children, className }: { children: ReactNode; className?: string
   <span className={cn('inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white', className)}>{children}</span>
 )
 
-function Metrica({ etiqueta, valor, nota, tono }: { etiqueta: string; valor: string; nota?: string; tono?: 'pri' | 'ok' | 'bad' | 'muted' }) {
+function Metrica({ etiqueta, valor, nota, alerta }: { etiqueta: string; valor: string; nota?: string; alerta?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 px-5 py-4">
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted">{etiqueta}</span>
-      <span className={cn('num text-2xl font-semibold leading-tight', tono === 'pri' && 'text-pri', tono === 'bad' && 'text-bad', tono === 'ok' && 'text-ok', tono === 'muted' && 'text-muted')}>{valor}</span>
+      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{etiqueta}{alerta && <TriangleAlert className="size-3.5 shrink-0 text-bad" aria-hidden="true" />}</span>
+      <span className="num text-2xl font-semibold leading-tight text-valor">{valor}</span>
       {nota && <span className="text-xs text-muted">{nota}</span>}
     </div>
   )
@@ -37,7 +37,7 @@ function Tile({ icono, acento, etiqueta, valor, ayuda, alerta }: { icono: Compon
         <IconoAcento icono={icono} acento={acento} size="md" className="hidden sm:grid" />
         <div className="min-w-0">
           <div className="flex items-start gap-1"><p className="break-words text-xs font-medium leading-tight text-muted">{etiqueta}</p><AyudaInfo label={`Información: ${etiqueta}`} className="-mt-2 -mr-2 size-8">{ayuda}</AyudaInfo></div>
-          <p className={cn('num break-words text-base font-semibold leading-snug sm:text-lg', alerta && 'text-[var(--a-fg)]')}>{valor}</p>
+          <p className="num break-words text-base font-semibold leading-snug text-valor sm:text-lg">{valor}</p>
         </div>
       </div>
   )
@@ -48,10 +48,13 @@ export function PresupuestoConsolidado({ r, etiquetaPeriodo }: { r: ResumenPresu
   const g = geometriaBarra(r.asignado, r.imputado)
   const excede = r.exceso > 0
   const anchoRelleno = Math.min(g.consumidoPct, g.limitePct || g.consumidoPct)
+  // Sin importe asignado no existe un porcentaje de consumo (sería dividir entre cero): se dice «Sin presupuesto», que no es lo mismo que «Agotado».
+  const sinBase = r.asignado === null || r.asignado <= 0
+  const porcentaje = sinBase || r.consumoPct === null ? '—' : `${r.consumoPct.toFixed(1)} %`
   const textoBarra =
     r.asignado === null
       ? 'Sin presupuesto asignado en este período.'
-      : `${(r.consumoPct ?? 0).toFixed(1)} % consumido. ${excede ? `Excede el presupuesto en ${formatSoles(r.exceso)}.` : `Disponible ${formatSoles(r.disponible ?? 0)}.`}`
+      : `${sinBase ? 'Sin presupuesto asignado.' : `${porcentaje} consumido.`} ${excede ? `Excede el presupuesto en ${formatSoles(r.exceso)}.` : `Disponible ${formatSoles(r.disponible ?? 0)}.`}`
   const acentoConsumo: Acento = r.estado === 'excedido' ? 'red' : r.estado === 'casi' || r.estado === 'agotado' ? 'amber' : 'indigo'
 
   return (
@@ -75,21 +78,21 @@ export function PresupuestoConsolidado({ r, etiquetaPeriodo }: { r: ResumenPresu
       </header>
 
       <div className="flex flex-col gap-4 p-4">
-        {r.asignado === null ? (
-          <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-line p-5">
-            <p className="font-medium">No hay presupuesto asignado a fondos activos en este período.</p>
-            <p className="text-sm text-muted">Asigna importes a tus fondos para ver lo disponible.</p>
-            <Link to="/fondos" className="text-sm font-semibold text-pri underline">Ir a Fondos</Link>
+        {r.asignado === null && (
+          <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line px-4 py-3 text-sm">
+            <p><span className="font-medium">No hay presupuesto asignado a fondos activos en este período.</span> <span className="text-muted">Asigna importes a tus fondos para ver lo disponible.</span></p>
+            <Link to="/fondos" className="font-semibold text-pri underline">Ir a Fondos</Link>
           </div>
-        ) : (
+        )}
+        {r.asignado === null && <div aria-hidden="true" className="h-3.5 rounded-full bg-surface-2 ring-1 ring-inset ring-line" />}
+        <div className="grid divide-y divide-line rounded-xl border border-line bg-surface-2/40 sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
+          <Metrica etiqueta="Presupuesto asignado" valor={formatSoles(r.asignado ?? 0)} />
+          <Metrica etiqueta="Gastado del período" valor={formatSoles(r.gastado)} nota={`Imputado a fondos: ${formatSoles(r.imputado)}`} />
+          <Metrica etiqueta="Disponible consolidado" valor={formatSoles(r.disponible ?? 0)} alerta={excede} />
+          <Metrica etiqueta="Exceso sobre el presupuesto" valor={formatSoles(excede ? r.exceso : 0)} alerta={excede} />
+        </div>
+        {r.asignado !== null && (
           <>
-            <div className="grid divide-y divide-line rounded-xl border border-line bg-surface-2/40 sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
-              <Metrica etiqueta="Presupuesto asignado" valor={formatSoles(r.asignado)} tono="pri"  />
-              <Metrica etiqueta="Gastado del período" valor={formatSoles(r.gastado)} nota={`Imputado a fondos: ${formatSoles(r.imputado)}`} />
-              <Metrica etiqueta="Disponible consolidado" valor={formatSoles(r.disponible ?? 0)} tono={excede ? 'bad' : 'ok'}  />
-              <Metrica etiqueta="Exceso sobre el presupuesto" valor={excede ? formatSoles(r.exceso) : formatSoles(0)} tono={excede ? 'bad' : 'muted'}  />
-            </div>
-
             {r.usd && (
               <div role="status" data-usd className="flex flex-col gap-1 rounded-xl border border-line bg-surface-2/40 px-4 py-3 text-sm">
                 <p className="num">
@@ -113,8 +116,8 @@ export function PresupuestoConsolidado({ r, etiquetaPeriodo }: { r: ResumenPresu
 
             <div>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm">
-                <span className="num">Consumido <b>{formatSoles(r.imputado)}</b> · <b className={cn(excede && 'text-bad')}>{(r.consumoPct ?? 0).toFixed(1)} %</b></span>
-                <span className={cn('num font-semibold', excede ? 'text-bad' : 'text-ok')}>{excede ? `Exceso ${formatSoles(r.exceso)}` : `Disponible ${formatSoles(r.disponible ?? 0)}`}</span>
+                <span className="num">Consumido <b className="text-valor">{formatSoles(r.imputado)}</b> · <b className="text-valor">{porcentaje}</b></span>
+                <span className="num flex items-center gap-1.5 font-semibold text-valor">{excede && <TriangleAlert className="size-3.5 text-bad" aria-hidden="true" />}{excede ? `Exceso ${formatSoles(r.exceso)}` : `Disponible ${formatSoles(r.disponible ?? 0)}`}</span>
               </div>
               <div className="relative pt-6">
                 <div
@@ -166,7 +169,7 @@ export function PresupuestoConsolidado({ r, etiquetaPeriodo }: { r: ResumenPresu
           <div role="listitem" className="contents"><Tile icono={ArrowRightLeft} acento="orange" etiqueta="Con excedente" valor={r.fondosConExcedente} ayuda="Fondos específicos agotados cuyo exceso absorbió el Fondo General." /></div>
           <div role="listitem" className="contents"><Tile icono={TriangleAlert} acento="red" etiqueta="Fondos sobregirados" valor={r.fondosSobregirados} alerta={r.fondosSobregirados > 0} ayuda="Fondos que consumieron más de lo asignado (saldo negativo)." /></div>
           <div role="listitem" className="contents"><Tile icono={ReceiptText} acento="violet" etiqueta="Sin fondo asignable" valor={formatSoles(r.sinFondo)} alerta={r.sinFondo > 0} ayuda="Gasto del período que no quedó imputado a ningún fondo. Lo normal es S/ 0.00." /></div>
-          <div role="listitem" className="contents"><Tile icono={Percent} acento={acentoConsumo} etiqueta="Consumo del presupuesto" valor={r.consumoPct === null ? '—' : `${r.consumoPct.toFixed(1)} %`} ayuda="Gasto imputado dividido entre el presupuesto asignado. Puede superar 100 %." /></div>
+          <div role="listitem" className="contents"><Tile icono={Percent} acento={acentoConsumo} etiqueta="Consumo del presupuesto" valor={porcentaje} ayuda="Gasto imputado dividido entre el presupuesto asignado. Puede superar 100 %." /></div>
           <div role="listitem" className="contents"><Tile icono={CalendarDays} acento="sky" etiqueta="Promedio diario" valor={r.promedioDiario === null ? '—' : formatSoles(r.promedioDiario)} ayuda="Gasto con los filtros actuales entre los días transcurridos del rango." /></div>
           <div role="listitem" className="contents"><Tile icono={Hash} acento="teal" etiqueta="Promedio por movimiento" valor={r.promedioPorMovimiento === null ? '—' : formatSoles(r.promedioPorMovimiento)} ayuda="Gasto con los filtros actuales entre la cantidad de movimientos." /></div>
         </div>

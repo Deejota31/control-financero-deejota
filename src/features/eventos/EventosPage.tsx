@@ -1,9 +1,10 @@
+import { Cargando, SkTarjetas } from '@/components/ui/Skeletons'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CalendarRange, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
-import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useDebounced } from '@/lib/useDebounced'
 import { cn } from '@/lib/cn'
 import { ESTADOS_EVENTO } from './modelo'
@@ -31,7 +32,7 @@ export function EventosPage() {
       </div>
       <details className="mt-3 text-sm"><summary className="flex min-h-9 cursor-pointer items-center gap-2 font-semibold text-pri"><SlidersHorizontal className="size-4" />Fechas y año</summary><div className="mt-3 grid gap-3 sm:grid-cols-3"><Field label="Año">{(p) => <Input {...p} inputMode="numeric" maxLength={4} value={f.year} onChange={(e) => cambiar({ year: e.target.value.replace(/\D/g, '') })} placeholder="Todos" />}</Field><Field label="Desde">{(p) => <Input {...p} type="date" value={f.desde} onChange={(e) => cambiar({ desde: e.target.value })} />}</Field><Field label="Hasta">{(p) => <Input {...p} type="date" value={f.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} />}</Field></div></details>
     </section>
-    {eventos.isPending ? <div role="status" aria-label="Cargando eventos" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0,1,2].map((i) => <Skeleton key={i} className="h-80 rounded-2xl" />)}</div> : eventos.isError ? <ErrorState message="No se pudieron cargar tus eventos." onRetry={() => void eventos.refetch()} /> : eventos.data.filas.length === 0 ? <EmptyState icon={CalendarRange} title={f.q || f.estado || f.archivados ? 'No hay eventos con estos filtros' : f.plantillas ? 'No hay plantillas de eventos' : 'No hay eventos'} description="Crea un evento para organizar sus conceptos, compromisos y gastos." action={<Button onClick={() => setNuevo(true)}>{f.plantillas ? 'Crear plantilla' : 'Crear mi primer evento'}</Button>} /> : <>
+    {eventos.isPending ? <Cargando etiqueta="Cargando eventos"><SkTarjetas alto="h-80" /></Cargando> : eventos.isError ? <ErrorState message="No se pudieron cargar tus eventos." onRetry={() => void eventos.refetch()} /> : eventos.data.filas.length === 0 ? <EmptyState icon={CalendarRange} title={f.q || f.estado || f.archivados ? 'No hay eventos con estos filtros' : f.plantillas ? 'No hay plantillas de eventos' : 'No hay eventos'} description="Crea un evento para organizar sus conceptos, compromisos y gastos." action={<Button onClick={() => setNuevo(true)}>{f.plantillas ? 'Crear plantilla' : 'Crear mi primer evento'}</Button>} /> : <>
       <p className="text-xs text-muted">{eventos.data.total} {f.plantillas ? eventos.data.total === 1 ? 'plantilla' : 'plantillas' : eventos.data.total === 1 ? 'evento' : 'eventos'}</p><div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">{eventos.data.filas.map((e) => <EventoCard key={e.id} evento={e} />)}</div>
       <div className="flex flex-wrap items-center justify-center gap-3 text-sm"><Button variant="secondary" disabled={f.pagina === 1} onClick={() => cambiar({ pagina: f.pagina - 1 })}>Anterior</Button><span>Página {f.pagina} de {Math.max(1, Math.ceil(eventos.data.total / 12))}</span><Button variant="secondary" disabled={f.pagina * 12 >= eventos.data.total} onClick={() => cambiar({ pagina: f.pagina + 1 })}>Siguiente</Button></div>
     </>}

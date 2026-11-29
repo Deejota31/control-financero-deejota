@@ -1,3 +1,4 @@
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
@@ -7,7 +8,6 @@ import { Modal } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { ItemIcon } from '@/components/ui/ItemIcon'
 import { MoneyInput } from '@/components/ui/MoneyInput'
-import { Skeleton } from '@/components/ui/States'
 import { mensajeDeError } from '@/lib/errors'
 import { errorImporte, formatMes, parseMontoNoNegativo } from '@/lib/format'
 import { formatPorMoneda, type Moneda } from '@/domain/moneda'
@@ -114,7 +114,7 @@ export function ListaCopiaFondos({ copia, mostrarOrigen = true }: { copia: Copia
       )}
 
       {cargando ? (
-        <div className="flex flex-col gap-2" role="status" aria-label="Cargando fondos"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        <Cargando etiqueta="Cargando fondos"><SkFilas n={3} /></Cargando>
       ) : filas.length === 0 ? (
         <p className="rounded-md border border-dashed border-line p-4 text-sm text-muted">{formatMes(origen)} no tiene fondos. Elige otro mes de origen.</p>
       ) : (

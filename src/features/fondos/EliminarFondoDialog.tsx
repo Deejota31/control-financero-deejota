@@ -1,10 +1,11 @@
+import { Cargando, SkFilas, SkTexto } from '@/components/ui/Skeletons'
 import { AlertTriangle, Power, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Dialog'
-import { ErrorState, Skeleton } from '@/components/ui/States'
+import { ErrorState } from '@/components/ui/States'
 import { round2 } from '@/domain/fondos'
 import { mensajeDeError } from '@/lib/errors'
 
@@ -65,7 +66,7 @@ export function EliminarFondoDialog({ fondo, onClose, onDesactivar }: Props) {
     <Modal open onOpenChange={(o) => !o && !mut.eliminar.isPending && onClose()} title={`Eliminar fondo «${fondo.nombre}»`} size="md">
       <div className="flex flex-col gap-4">
         {dep.isPending ? (
-          <div role="status" aria-label="Revisando dependencias" className="flex flex-col gap-2"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-24" /></div>
+          <Cargando etiqueta="Revisando dependencias"><SkTexto /><SkFilas n={2} /></Cargando>
         ) : dep.isError || !d ? (
           <ErrorState message="No se pudieron revisar las dependencias del fondo." onRetry={() => dep.refetch()} />
         ) : d.blocked ? (

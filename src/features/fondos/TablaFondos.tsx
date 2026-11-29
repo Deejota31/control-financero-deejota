@@ -125,7 +125,7 @@ function Uso({ f }: { f: FilaFondo }) {
       <span className="h-2 min-w-6 flex-1 overflow-hidden rounded-full bg-surface-2 ring-1 ring-inset ring-line" role="progressbar" aria-label={`Consumo de ${f.nombre}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(pct))}>
         <span className="block h-full rounded-full transition-[width] duration-300" style={{ width: `${Math.min(100, pct)}%`, background: fondo }} />
       </span>
-      <b className={cn('num w-11 shrink-0 text-right text-xs', estado === 'negativo' ? 'text-bad' : estado === 'agotado' || estado === 'casi' ? 'text-warn' : 'text-fg')}>{pct.toFixed(0)}%</b>
+      <b className="num w-11 shrink-0 text-right text-xs text-valor">{pct.toFixed(0)}%</b>
     </span>
   )
 }
@@ -203,7 +203,7 @@ function Fila({ f, p, sobre, onSobre, tarjeta }: { f: FilaFondo; p: Props; sobre
 
       <span className="num hidden whitespace-nowrap text-right @min-[720px]:block">{formatOriginal(f.resumen.asignado, f.moneda)}</span>
       <span className="num hidden whitespace-nowrap text-right @min-[720px]:block">{formatOriginal(f.resumen.consumido, f.moneda)}</span>
-      <span className={cn('num whitespace-nowrap text-right text-[15px] font-bold', disp < 0 ? 'text-bad' : disp > 0 ? 'text-ok' : 'text-fg')}>
+      <span className="num whitespace-nowrap text-right text-[15px] font-bold text-valor">
         {formatOriginal(disp, f.moneda)}<span className="block text-[11px] font-normal text-muted @min-[720px]:hidden">disponible</span>
       </span>
       <div className="col-span-2 min-w-0 @min-[720px]:col-span-1"><Uso f={f} /></div>

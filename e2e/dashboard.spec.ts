@@ -298,10 +298,11 @@ test.describe('Dashboard', () => {
     if (mesEnCurso) await expect(page.getByText(ESTIMACION).first()).toBeVisible()
   })
 
-  test('un rango sin gastos muestra un estado vacío y uno inválido explica el problema', async ({ page }) => {
+  test('un rango sin gastos conserva el panel completo en cero y uno inválido explica el problema', async ({ page }) => {
     await iniciarSesion(page)
     await page.goto('/?desde=2020-01-01&hasta=2020-01-31')
-    await expect(page.getByText('No hay gastos en este período')).toBeVisible()
+    await expect(page.getByText('Todavía no hay movimientos en este período. Registra tu primer gasto para comenzar.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Indicadores', exact: true }).locator('> div')).toHaveCount(4)
     await page.goto('/?desde=2026-10-20&hasta=2026-10-01')
     await expect(page.getByText('La fecha inicial es posterior a la final. Ajusta el rango.')).toBeVisible()
   })

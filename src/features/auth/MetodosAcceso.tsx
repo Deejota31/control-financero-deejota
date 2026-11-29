@@ -1,3 +1,5 @@
+import { ErrorState } from '@/components/ui/States'
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Link2, Mail, Unlink } from 'lucide-react'
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
@@ -107,8 +109,8 @@ export function MetodosAcceso() {
     await ejecutar(pendiente)
   }
 
-  if (identidades.isPending) return <div role="status" aria-label="Cargando métodos de acceso" className="h-24 animate-pulse rounded-lg bg-surface-2" />
-  if (identidades.isError) return <Alert tone="error">No se pudieron cargar tus métodos de acceso.</Alert>
+  if (identidades.isPending) return <Cargando etiqueta="Cargando métodos de acceso"><SkFilas n={2} /></Cargando>
+  if (identidades.isError) return <ErrorState message="No se pudieron cargar tus métodos de acceso." onRetry={() => void identidades.refetch()} />
 
   const correoIdentidad = (id: string) => (identidades.data.find((i) => i.provider === id)?.identity_data as { email?: string } | undefined)?.email
   const filas: { id: 'email' | IdProveedor; etiqueta: string; detalle: string; activo: boolean }[] = [

@@ -1,3 +1,4 @@
+import { ErrorState } from '@/components/ui/States'
 import { ArrowLeft, ArrowRight, CalendarCheck, Check, Home, Moon, ShieldCheck, Sparkles, Sun, User } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router'
@@ -68,7 +69,14 @@ export function OnboardingPage() {
   const [error, setError] = useState<string | null>(null)
 
   if (perfil.isPending || hogar.isPending || consentimientos.isPending || documentos.isPending) return <FullScreenLoader label="Preparando tu espacio…" />
-  if (perfil.isError || hogar.isError) return <FullScreenLoader label="No se pudo cargar tu perfil. Recarga la página." />
+  // Un error no es una carga: se dice y se ofrece reintentar.
+  if (perfil.isError || hogar.isError || consentimientos.isError || documentos.isError) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4">
+        <ErrorState message="No se pudo cargar tu configuración inicial." onRetry={() => { void perfil.refetch(); void hogar.refetch(); void consentimientos.refetch(); void documentos.refetch() }} />
+      </main>
+    )
+  }
   if (perfil.data!.onboarding_status === 'completed' && !terminar.isPending && !terminar.isSuccess) return <Navigate to="/" replace />
 
   const p = perfil.data!

@@ -1,3 +1,4 @@
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { CalendarDays, Check, ChevronsDownUp, ChevronsUpDown, CircleDashed, CopyPlus, GripVertical, ListChecks, Pencil, Plus, Power, Receipt, Search, Square, Trash2, ArrowUp, ArrowDown, Save, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -12,7 +13,7 @@ import { Hint } from '@/components/ui/Hint'
 import { ItemIcon } from '@/components/ui/ItemIcon'
 import { MesSelector } from '@/components/ui/MesSelector'
 import { MoneyInput } from '@/components/ui/MoneyInput'
-import { EmptyState, ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState, Pill } from '@/components/ui/States'
 import { agrupar, claveDeNombre, estadoSeleccion, moverAntes, moverDelta, ordenarSecciones, reordenarVisibles, type ClaveSeccion } from '@/domain/agrupacion'
 import { fechaEfectiva, nombreCopia } from '@/domain/plantillas'
 import { conversionDePlantilla, diferenciasConBase, importePenDeFila, problemasDeFila, valoresBase, type Ajuste, type ValoresFila } from '@/domain/registroPlantillas'
@@ -266,7 +267,7 @@ export function GestorPlantillasGastos({ mes: mesInicial = MES_ACTUAL, embebido 
           <button type="button" onClick={alternarTodas} disabled={secciones.length === 0} className={ACCION_SEC}>{todasAbiertas ? <ChevronsDownUp className="size-3.5" aria-hidden="true" /> : <ChevronsUpDown className="size-3.5" aria-hidden="true" />} {todasAbiertas ? 'Contraer secciones' : 'Expandir secciones'}</button>
         </div>
 
-        {cargando ? <Skeleton className="h-40" /> : q.isError ? <ErrorState message="No se pudieron cargar las plantillas." onRetry={() => q.refetch()} /> : lista.length === 0 ? (
+        {cargando ? <Cargando etiqueta="Cargando plantillas"><SkFilas n={5} /></Cargando> : q.isError ? <ErrorState message="No se pudieron cargar las plantillas." onRetry={() => q.refetch()} /> : lista.length === 0 ? (
           <EmptyState icon={CalendarDays} title="Aún no tienes plantillas" description="Crea una para gastos que se repiten, como alquiler, internet o suscripciones, o guarda un gasto existente como plantilla."
             action={<Button onClick={() => setEditando('nueva')}><Plus className="size-4" aria-hidden="true" /> Crear la primera</Button>} />
         ) : visibles.length === 0 ? (

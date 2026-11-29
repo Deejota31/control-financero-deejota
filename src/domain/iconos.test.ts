@@ -8,9 +8,9 @@ describe('catálogo de íconos', () => {
   it('tiene identificadores únicos, secciones válidas y nombres en español', () => {
     const ids = ICONOS_CATALOGO.map((i) => i.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids.length).toBeGreaterThanOrEqual(115)
+    expect(ids.length).toBeGreaterThanOrEqual(1000)
     const secciones = new Set<string>(SECCIONES_ICONOS.map((s) => s.id))
-    expect(SECCIONES_ICONOS).toHaveLength(12)
+    expect(SECCIONES_ICONOS).toHaveLength(15)
     for (const i of ICONOS_CATALOGO) {
       expect(secciones.has(i.seccion), i.id).toBe(true)
       expect(i.nombre.length, i.id).toBeGreaterThan(2)

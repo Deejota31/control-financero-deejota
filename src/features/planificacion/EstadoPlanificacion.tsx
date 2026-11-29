@@ -1,3 +1,4 @@
+import { Cargando, SkResumen, SkTexto } from '@/components/ui/Skeletons'
 import { BellRing } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -5,7 +6,7 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Dialog'
 import { MesSelector } from '@/components/ui/MesSelector'
-import { Pill, Skeleton } from '@/components/ui/States'
+import { Pill } from '@/components/ui/States'
 import { mensajeDeError } from '@/lib/errors'
 import { formatFecha, formatMes, formatSoles, toIso } from '@/lib/format'
 import { formatPorMoneda } from '@/domain/moneda'
@@ -64,7 +65,7 @@ export function EstadoPlanificacion({ mesInicial, onClose, onAbrirAsistente }: {
           {resumen.data && <Pill tone={TONO[estado]}>{ETIQUETA_ESTADO[estado]}</Pill>}
         </div>
 
-        {resumen.isPending ? <Skeleton className="h-40" /> : resumen.isError ? (
+        {resumen.isPending ? <Cargando etiqueta="Cargando estado de la planificación"><SkResumen n={2} className="lg:grid-cols-2" /><SkTexto lineas={3} /></Cargando> : resumen.isError ? (
           <Alert tone="error">No se pudo cargar la planificación de {formatMes(mes)}.</Alert>
         ) : (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm" aria-label={`Planificación de ${formatMes(mes)}`}>

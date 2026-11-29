@@ -74,6 +74,8 @@
   --surface-selected: var(--pri-soft);
   --surface-disabled: color-mix(in srgb, var(--surface-2) 70%, var(--bg));
   --text-primary: var(--fg);
+  /* Cifras principales (importes, porcentajes, recuentos): un único color en toda la app. El estado se comunica con iconos, texto, barras y bordes. */
+  --text-value: var(--text-primary);
   --text-secondary: var(--muted);
   --text-tertiary: color-mix(in srgb, var(--muted) 80%, var(--bg));
   --text-inverse: var(--pri-fg);
@@ -195,6 +197,7 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-fg: var(--fg);
+  --color-valor: var(--text-value);
   --color-muted: var(--muted);
   --color-pri: var(--pri);
   --color-pri-fg: var(--pri-fg);

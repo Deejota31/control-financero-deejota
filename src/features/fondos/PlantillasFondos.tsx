@@ -1,3 +1,4 @@
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { ArrowDown, ArrowUp, Check, CopyPlus, GripVertical, Pencil, Plus, Power, Save, Search, Trash2, WalletCards, WalletMinimal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -8,7 +9,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Dialog'
 import { ItemIcon } from '@/components/ui/ItemIcon'
 import { MesSelector } from '@/components/ui/MesSelector'
 import { MoneyInput } from '@/components/ui/MoneyInput'
-import { EmptyState, ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState, Pill } from '@/components/ui/States'
 import { agrupar, claveDeNombre, estadoSeleccion, moverAntes, moverDelta, ordenarSecciones, reordenarVisibles, type ClaveSeccion } from '@/domain/agrupacion'
 import { resumirCobertura } from '@/domain/cobertura'
 import { nombreCopia } from '@/domain/plantillas'
@@ -289,7 +290,7 @@ export function GestorPlantillasFondos({ mes, onCambio, onCerrar, onAdministrar 
 
         </>
       )}
-      {cargando ? <Skeleton className="h-32" /> : plantillas.isError || delMes.isError ? <ErrorState message="No se pudieron cargar las plantillas de fondos." onRetry={() => { plantillas.refetch(); delMes.refetch() }} /> : lista.length === 0 ? (
+      {cargando ? <Cargando etiqueta="Cargando plantillas de fondos"><SkFilas n={4} /></Cargando> : plantillas.isError || delMes.isError ? <ErrorState message="No se pudieron cargar las plantillas de fondos." onRetry={() => { plantillas.refetch(); delMes.refetch() }} /> : lista.length === 0 ? (
         <EmptyState icon={WalletCards} title="Aún no tienes plantillas de fondos" description="Crea una con el formulario de siempre (importe, cobertura y medios) o guarda un fondo existente como plantilla."
           action={<Button onClick={() => setForm({ modo: 'plantilla', inicial: { fondo: null, alcance: [], medios: [] } })}><Plus className="size-4" aria-hidden="true" /> Crear la primera</Button>} />
       ) : visibles.length === 0 ? (

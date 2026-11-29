@@ -91,6 +91,9 @@ interface GraficoTemporalProps {
   mostrarIdeal: boolean
 }
 
+/** Sin ningún valor que dibujar, el eje Y necesita un rango propio para seguir mostrando la línea base en cero. */
+const sinValores = (serie: PuntoGrafico[], claves: ('acumulado' | 'ideal' | 'proyeccion' | 'gasto')[]) => serie.every((p) => claves.every((k) => !p[k]))
+
 export function GraficoAcumulado({ serie, formato, dia, onDia, mostrarIdeal, resumen }: GraficoTemporalProps & { resumen: string }) {
   return (
     <div role="img" aria-label={resumen} className="h-72 w-full">
@@ -98,7 +101,7 @@ export function GraficoAcumulado({ serie, formato, dia, onDia, mostrarIdeal, res
         <ComposedChart data={serie} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} onClick={(s) => { const f = diaDeEstado(s, serie); if (f) onDia(f) }} style={{ cursor: 'pointer' }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="fecha" tickFormatter={tickDia} tick={EJE} tickLine={false} axisLine={{ stroke: 'var(--line)' }} ticks={marcasDias(serie)} interval={0} />
-          <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} />
+          <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} {...(sinValores(serie, mostrarIdeal ? ['acumulado', 'ideal', 'proyeccion'] : ['acumulado', 'proyeccion']) ? { domain: [0, 100], allowDataOverflow: true } : {})} />
           <Tooltip content={<TooltipDia formato={formato} mostrarIdeal={mostrarIdeal} serie={serie} variante="acumulado" />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} wrapperStyle={{ outline: 'none', zIndex: 30 }} />
           <Area type="monotone" dataKey="acumulado" stroke="var(--chart-series-1)" strokeWidth={2.5} fill="var(--chart-series-1)" fillOpacity={0.12} connectNulls={false} dot={false} activeDot={{ r: 6, stroke: 'var(--surface)', strokeWidth: 2 }} isAnimationActive={false} name="Gasto acumulado" />
           {mostrarIdeal && <Line type="linear" dataKey="ideal" stroke="var(--muted)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" dot={false} activeDot={false} isAnimationActive={false} name="Ritmo ideal" />}
@@ -117,7 +120,7 @@ export function GraficoDiario({ serie, formato, dia, onDia }: Omit<GraficoTempor
         <BarChart data={serie} margin={{ top: 4, right: 12, bottom: 0, left: 0 }} onClick={(s) => { const f = diaDeEstado(s, serie); if (f) onDia(f) }} style={{ cursor: 'pointer' }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="fecha" tickFormatter={tickDia} tick={EJE} tickLine={false} axisLine={{ stroke: 'var(--line)' }} ticks={marcasDias(serie)} interval={0} />
-          <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} tickCount={3} />
+          <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} tickCount={3} {...(sinValores(serie, ['gasto']) ? { domain: [0, 100], allowDataOverflow: true } : {})} />
           <Tooltip content={<TooltipDia formato={formato} mostrarIdeal={false} serie={serie} variante="diario" />} cursor={{ fill: 'var(--surface-2)' }} wrapperStyle={{ outline: 'none', zIndex: 30 }} />
           <Bar
             dataKey="gasto"
@@ -132,6 +135,19 @@ export function GraficoDiario({ serie, formato, dia, onDia }: Omit<GraficoTempor
           {dia && <ReferenceLine x={dia} stroke="var(--pri)" strokeWidth={2} strokeDasharray="3 3" />}
         </BarChart>
       </ResponsiveContainer>
+    </div>
+  )
+}
+
+/** Anillo neutro para un período sin gasto: reserva el mismo espacio y no representa ninguna categoría. */
+export function DonaVacia() {
+  return (
+    <div className="relative size-48 shrink-0" role="img" aria-label={`Distribución del gasto por ámbito. Total ${formatSoles(0)}. Sin gasto que distribuir.`}>
+      <svg viewBox="0 0 192 192" className="size-full" aria-hidden="true"><circle cx="96" cy="96" r="75" fill="none" stroke="var(--surface-2)" strokeWidth="26" /></svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-xs text-muted">Total</span>
+        <span className="num text-base font-semibold text-valor">{formatSolesCorto(0)}</span>
+      </div>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { useTituloPagina } from '@/lib/useTituloPagina'
 import { Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { Skeleton } from '@/components/ui/States'
+import { SkeletonModulo } from './SkeletonModulo'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useHogar } from '@/features/dashboard/useDashboard'
@@ -116,7 +116,7 @@ function Estructura() {
         <main id="contenido" tabIndex={-1} className={cn('px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6', actual?.finLibre ? 'pb-(--espacio-libre)' : 'pb-(--espacio-final)')}>
           <AvisoInstalacion />
           <InvitacionPlanificacion />
-          <Suspense fallback={<div role="status" aria-label="Cargando módulo" className="flex flex-col gap-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-48" /><Skeleton className="h-64" /></div>}>
+          <Suspense fallback={<SkeletonModulo ruta={pathname} />}>
             <Outlet />
           </Suspense>
         </main>

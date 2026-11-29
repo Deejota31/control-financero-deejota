@@ -1,3 +1,4 @@
+import { Cargando, SkFilas, SkResumen, SkTexto } from '@/components/ui/Skeletons'
 import { Check, ClipboardList, FileStack, Pencil, PiggyBank, Plus, Receipt, TriangleAlert, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { toast } from 'sonner'
@@ -5,7 +6,7 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Dialog'
 import { ItemIcon } from '@/components/ui/ItemIcon'
-import { Pill, Skeleton } from '@/components/ui/States'
+import { ErrorState, Pill } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import { mensajeDeError } from '@/lib/errors'
 import { round2 } from '@/domain/fondos'
@@ -131,7 +132,7 @@ export function AsistentePlanificacion({ mes, onClose }: { mes: string; onClose:
           </ol>
 
           {resumen.isPending ? (
-            <div role="status" aria-label="Cargando planificación" className="flex flex-col gap-2"><Skeleton className="h-16" /><Skeleton className="h-32" /></div>
+            <Cargando etiqueta="Cargando planificación"><SkResumen /><SkFilas n={3} /></Cargando>
           ) : resumen.isError ? (
             <Alert tone="error">No se pudo cargar la planificación. Cierra y vuelve a abrirla.</Alert>
           ) : paso === 1 ? (
@@ -214,7 +215,7 @@ function PasoFondos({ mes, etapa, cerrado, cargando, fondos, asignado, copia, on
           </div>
           {!cerrado && <Button variant="secondary" onClick={onNuevo}><Plus className="size-4" aria-hidden="true" /> Crear nuevo fondo</Button>}
         </div>
-        {cargando ? <Skeleton className="h-10" /> : fondos.length === 0 ? (
+        {cargando ? <Cargando etiqueta="Cargando fondos del mes"><SkFilas n={3} /></Cargando> : fondos.length === 0 ? (
           <p className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-muted">Todavía no tienes fondos configurados para {formatMes(mes)}.</p>
         ) : (
           <ul className="grid gap-1.5 sm:grid-cols-2" aria-label="Fondos del mes">
@@ -331,7 +332,7 @@ function Kpi({ icono: Icono, etiqueta, valor, nota, tono }: { icono: ComponentTy
       <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', tono === 'bad' ? 'bg-bad-soft text-bad' : tono === 'warn' ? 'bg-surface-2 text-warn' : tono === 'ok' ? 'bg-ok-soft text-ok' : 'bg-pri-soft text-pri')}><Icono className="size-[18px]" /></span>
       <div className="min-w-0">
         <p className="break-words text-xs text-muted">{etiqueta}</p>
-        <p className={cn('num break-words text-base font-bold leading-tight', tono === 'bad' && 'text-bad')}>{valor}</p>
+        <p className="num break-words text-base font-bold leading-tight text-valor">{valor}</p>
         <p className="break-words text-xs leading-tight text-muted">{nota}</p>
       </div>
     </div>
@@ -389,6 +390,7 @@ function PasoResumen({ mes, resumen, onAnterior, onIrAPaso, onCerrar, onFinaliza
   const pct = resumen.budget_total > 0 ? Math.min(100, Math.round((consumoPen / resumen.budget_total) * 100)) : consumoPen > 0 ? 100 : 0
   const excedido = disponible.PEN < 0 || disponible.USD < 0
   const cargandoCifras = fondosQ.isPending || asignQ.isPending
+  const errorCifras = fondosQ.isError || asignQ.isError
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -414,19 +416,19 @@ function PasoResumen({ mes, resumen, onAnterior, onIrAPaso, onCerrar, onFinaliza
       <section aria-label="Estado financiero" className="rounded-xl border border-line p-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">Estado financiero</h4>
-          <span className={cn('num text-sm font-bold', excedido && 'text-bad')}>{pct}% del presupuesto utilizado</span>
+          <span className="num text-sm font-bold text-valor">{pct}% del presupuesto utilizado{excedido ? ' · excedido' : ''}</span>
         </div>
         <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-inset ring-line" role="progressbar" aria-label="Consumo imputado del presupuesto" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
           <span className={cn('block h-full rounded-full', excedido ? 'bg-bad' : 'bg-pri')} style={{ width: `${pct}%` }} />
         </span>
-        {cargandoCifras ? <Skeleton className="mt-3 h-14" /> : (
+        {errorCifras ? <div className="mt-3"><ErrorState message="No se pudieron cargar las cifras del mes." onRetry={() => { void fondosQ.refetch(); void asignQ.refetch() }} /></div> : cargandoCifras ? <Cargando etiqueta="Cargando cifras" className="mt-3"><SkTexto lineas={3} /></Cargando> : (
           <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
             <div className="flex justify-between gap-3"><dt className="text-muted">Gasto total del mes</dt><dd className="num font-semibold">{formatSoles(resumen.expenses_total)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">Consumo de fondos</dt><dd className="num font-semibold">{formatSoles(consumo)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">En fondos específicos</dt><dd className="num font-semibold">{formatSoles(consumoEspecifico)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">En el Fondo General (incluye excedentes)</dt><dd className="num font-semibold">{formatSoles(consumoGeneral)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Saldo disponible</dt><dd className={cn('num font-semibold', excedido && 'text-bad')}>{formatPorMoneda(disponible)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Gastos sin fondo compatible</dt><dd className={cn('num font-semibold', sinFondo > 0 && 'text-warn')}>{formatSoles(sinFondo)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Saldo disponible</dt><dd className="num font-semibold text-valor">{formatPorMoneda(disponible)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Gastos sin fondo compatible</dt><dd className="num font-semibold text-valor">{formatSoles(sinFondo)}</dd></div>
           </dl>
         )}
         <p className="mt-2 text-[11px] text-muted">Soles (S/). Gasto y consumo de fondos se muestran por separado.</p>

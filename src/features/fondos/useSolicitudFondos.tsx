@@ -4,7 +4,6 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, Modal } from '@/components/ui/Dialog'
 import { cambiosPorPeriodo, round2, type CambioFondos } from '@/domain/fondos'
-import { cn } from '@/lib/cn'
 import { mensajeDeError } from '@/lib/errors'
 import { formatMes } from '@/lib/format'
 import { formatOriginal } from '@/domain/moneda'
@@ -133,7 +132,7 @@ function EfectoCambio({ cambio, fondos }: { cambio: CambioFondos; fondos: FondoF
                         <td className="px-3 py-1.5">{x.nombre}</td>
                         <td className="num px-2 py-1.5 text-right">{x.asignadoAntes === x.asignadoDespues ? formatOriginal(x.asignadoAntes, x.moneda) : <>{formatOriginal(x.asignadoAntes, x.moneda)} → <b>{formatOriginal(x.asignadoDespues, x.moneda)}</b></>}</td>
                         <td className="num px-2 py-1.5 text-right">{x.consumoAntes === x.consumoDespues ? formatOriginal(x.consumoAntes, x.moneda) : <>{formatOriginal(x.consumoAntes, x.moneda)} → <b>{formatOriginal(x.consumoDespues, x.moneda)}</b></>}</td>
-                        <td className={cn('num px-3 py-1.5 text-right font-semibold', x.impacto > 0 && 'text-ok', x.impacto < 0 && 'text-bad')}>{x.impacto > 0 ? '+' : x.impacto < 0 ? '−' : ''}{formatOriginal(Math.abs(x.impacto), x.moneda)}</td>
+                        <td className="num px-3 py-1.5 text-right font-semibold text-valor">{x.impacto > 0 ? '+' : x.impacto < 0 ? '−' : ''}{formatOriginal(Math.abs(x.impacto), x.moneda)}</td>
                       </tr>
                     ))}
                   </tbody>

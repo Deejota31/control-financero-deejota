@@ -29,11 +29,11 @@ export function TTCabecera({ icono, color, titulo, subtitulo }: { icono?: ReactN
 }
 
 /** Indicador principal: el valor que el gráfico quiere comunicar, con más peso que el resto. */
-export function TTPrincipal({ etiqueta, valor, tono }: { etiqueta?: string; valor: ReactNode; tono?: 'bad' | 'ok' }) {
+export function TTPrincipal({ etiqueta, valor }: { etiqueta?: string; valor: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-t border-line/70 pt-2">
       {etiqueta && <span className="text-xs text-muted">{etiqueta}</span>}
-      <span className={cn('num ml-auto whitespace-nowrap text-lg font-bold leading-tight', tono === 'bad' && 'text-bad', tono === 'ok' && 'text-ok')}>{valor}</span>
+      <span className="num ml-auto whitespace-nowrap text-lg font-bold leading-tight text-valor">{valor}</span>
     </div>
   )
 }

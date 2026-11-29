@@ -1,3 +1,4 @@
+import { Cargando, SkFilas, SkFiltros } from '@/components/ui/Skeletons'
 import * as Tabs from '@radix-ui/react-tabs'
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, Sparkles, Tags, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -6,7 +7,7 @@ import { FilaAcciones, GrupoAcciones, useAnchoMinimo, type AccionFila } from '@/
 import { Button } from '@/components/ui/Button'
 import { Combobox } from '@/components/ui/Combobox'
 import { ConfirmDialog } from '@/components/ui/Dialog'
-import { EmptyState, ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState, Pill } from '@/components/ui/States'
 import { ItemIcon } from '@/components/ui/ItemIcon'
 import { cn } from '@/lib/cn'
 import { codigoDeError, mensajeDeError } from '@/lib/errors'
@@ -27,12 +28,10 @@ export function CatalogoPage() {
 
   if (catalogo.isPending) {
     return (
-      <div className="flex w-full min-w-0 flex-col gap-3" role="status" aria-label="Cargando catálogo">
-        <Skeleton className="h-10 w-full" />
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-14 w-full" />
-        ))}
-      </div>
+      <Cargando etiqueta="Cargando catálogo">
+        <SkFiltros n={4} />
+        <SkFilas n={7} />
+      </Cargando>
     )
   }
   if (catalogo.isError) return <ErrorState message="No se pudo cargar el catálogo." onRetry={catalogo.refetch} />

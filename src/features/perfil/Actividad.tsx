@@ -1,3 +1,4 @@
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Ban, Cog, FilePlus2, Pencil, RotateCcw, Tag, Trash2, Wallet, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -6,7 +7,7 @@ import { Combobox, type ComboOption } from '@/components/ui/Combobox'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { Modal } from '@/components/ui/Dialog'
 import { Paginacion } from '@/components/ui/Paginacion'
-import { ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { ErrorState, Pill } from '@/components/ui/States'
 import { ACCIONES, clasificar, ENTIDADES, ETIQUETA_CATEGORIA, nombreDeEvento, type CategoriaActividad } from '@/domain/actividad'
 import { supabase } from '@/lib/supabase'
 import { usePerfil } from './usePerfil'
@@ -74,7 +75,7 @@ export function ActividadReciente() {
 
   return (
     <div className="flex flex-col gap-3">
-      {q.isPending ? <Skeleton className="h-40" /> : q.isError ? <ErrorState message="No se pudo cargar la actividad." onRetry={() => q.refetch()} /> : q.data.filas.length === 0 ? (
+      {q.isPending ? <Cargando etiqueta="Cargando actividad"><SkFilas n={4} /></Cargando> : q.isError ? <ErrorState message="No se pudo cargar la actividad." onRetry={() => q.refetch()} /> : q.data.filas.length === 0 ? (
         <p className="text-sm text-muted">Aún no hay actividad registrada por ti.</p>
       ) : (
         <ul className="divide-y divide-line" aria-label="Actividad reciente">{q.data.filas.map((e) => <Fila key={e.id} e={e} tz={tz} />)}</ul>
@@ -107,7 +108,7 @@ function ActividadCompleta({ open, onOpenChange, tz, formato }: { open: boolean;
           {hayFiltros && <Button variant="ghost" onClick={() => setF(SIN_FILTROS)}>Limpiar filtros</Button>}
         </div>
 
-        {q.isPending ? <Skeleton className="h-64" /> : q.isError ? <ErrorState message="No se pudo cargar la actividad." onRetry={() => q.refetch()} /> : q.data.filas.length === 0 ? (
+        {q.isPending ? <Cargando etiqueta="Cargando actividad"><SkFilas n={6} /></Cargando> : q.isError ? <ErrorState message="No se pudo cargar la actividad." onRetry={() => q.refetch()} /> : q.data.filas.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">No hay actividad con estos filtros.</p>
         ) : (
           <ul className="divide-y divide-line" aria-label="Actividad" aria-busy={q.isPlaceholderData}>{q.data.filas.map((e) => <Fila key={e.id} e={e} tz={tz} />)}</ul>

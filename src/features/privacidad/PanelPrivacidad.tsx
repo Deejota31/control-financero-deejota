@@ -1,8 +1,9 @@
+import { Cargando, SkFilas, SkTexto, SkTitulo } from '@/components/ui/Skeletons'
 import { FileText, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
-import { ErrorState, Skeleton } from '@/components/ui/States'
+import { ErrorState } from '@/components/ui/States'
 import { formatFecha } from '@/lib/format'
 import { ETIQUETA_FINALIDAD, REVOCABLES, ultimoPorFinalidad, useConsentimientos, useDocumentosLegales, useRegistrarConsentimiento, type Finalidad } from './consentimientos'
 import { EliminarCuenta } from './EliminarCuenta'
@@ -17,7 +18,7 @@ export function PanelPrivacidad() {
   const consentimientos = useConsentimientos()
   const registrar = useRegistrarConsentimiento()
 
-  if (docs.isPending || consentimientos.isPending) return <Skeleton className="h-32" />
+  if (docs.isPending || consentimientos.isPending) return <Cargando etiqueta="Cargando privacidad"><SkTitulo /><SkFilas n={2} /><SkTexto lineas={3} /></Cargando>
   if (docs.isError || consentimientos.isError) return <ErrorState message="No se pudo cargar la información de privacidad." onRetry={() => { void docs.refetch(); void consentimientos.refetch() }} />
   const vigentes = [...ultimoPorFinalidad(consentimientos.data).values()]
 

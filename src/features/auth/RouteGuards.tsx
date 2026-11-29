@@ -10,7 +10,7 @@ export function RequireAuth() {
   const { status, retry } = useAuth()
   const location = useLocation()
 
-  if (status === 'loading') return <FullScreenLoader label="Recuperando tu sesión…" />
+  if (status === 'loading') return <FullScreenLoader variante="app" label="Recuperando tu sesión…" />
   if (status === 'error') {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">
@@ -42,7 +42,7 @@ export function RequireOnboarding() {
   // Sin conexión no se puede consultar el perfil: se muestra la aplicación (con su aviso de «Sin conexión») en lugar de esperar o dar un error.
   // No es una barrera de seguridad (los datos los protege la base); al volver la red se consulta el perfil y, si falta el onboarding, se redirige.
   if (!enLinea && !perfil.data) return <Outlet />
-  if (perfil.isPending) return <FullScreenLoader label="Preparando tu espacio…" />
+  if (perfil.isPending) return <FullScreenLoader variante="app" label="Preparando tu espacio…" />
   if (perfil.isError) {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">

@@ -1,3 +1,4 @@
+import { Cargando, SkFilas } from '@/components/ui/Skeletons'
 import { CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,7 +11,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Dialog'
 import { ItemIcon } from '@/components/ui/ItemIcon'
 import { MesSelector } from '@/components/ui/MesSelector'
 import { MoneyInput } from '@/components/ui/MoneyInput'
-import { EmptyState, ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState, Pill } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import { esErrorDeRed, mensajeDeError } from '@/lib/errors'
 import { fechaEfectiva } from '@/domain/plantillas'
@@ -120,7 +121,7 @@ function LoteMes({ mes, onClose, onPendientes, onSucio }: { mes: string; onClose
   const nItems = items.length
   useEffect(() => { if (!cargando) onPendientes(nItems) }, [cargando, nItems, onPendientes])
 
-  if (cargando) return <Skeleton className="h-48" />
+  if (cargando) return <Cargando etiqueta="Cargando plantillas"><SkFilas n={4} /></Cargando>
   if (plantillas.isError || periodo.isError || estado.isError) return <ErrorState message="No se pudieron cargar las plantillas del período." onRetry={() => { plantillas.refetch(); periodo.refetch(); estado.refetch() }} />
   if (activas.length === 0) return <EmptyState icon={CalendarDays} title="No hay plantillas activas" description="Crea plantillas desde el botón “Plantillas” para registrar tus gastos mensuales en un paso." />
 

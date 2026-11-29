@@ -1,13 +1,12 @@
 import { AyudaInfo } from '@/components/ui/Hint'
-import { ArrowLeftRight, ArrowRight, Minus, Receipt, TrendingDown, TrendingUp, Trophy, Wallet, X } from 'lucide-react'
-import { useMemo, useState, type ComponentType } from 'react'
+import { ArrowLeftRight, ArrowRight, Minus, RefreshCw, TrendingDown, TrendingUp, Trophy, Wallet, X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { claseAcento, IconoAcento, type Acento } from '@/components/ui/Acento'
 import { Button } from '@/components/ui/Button'
 import { Combobox } from '@/components/ui/Combobox'
 import { ItemIcon } from '@/components/ui/ItemIcon'
-import { EmptyState, ErrorState, Pill, Skeleton } from '@/components/ui/States'
-import { diasEnRango, esMesCompleto, rangoComparable, serieDiaria, variacion } from '@/domain/dashboard'
+import { ErrorState, Pill } from '@/components/ui/States'
+import { diasEnRango, esMesCompleto, rangoComparable, serieDiaria, textoVariacion } from '@/domain/dashboard'
 import { sumar } from '@/domain/dinero'
 import { hayCruzados, paramsGastos } from '@/domain/filtrosCruzados'
 import { resumirPresupuesto } from '@/domain/presupuesto'
@@ -19,10 +18,12 @@ import { agruparPorNombre, idsDe, valorDeGrupo } from '@/domain/idsFiltro'
 import { opciones, opcionesAgrupadas, useCatalogo } from '@/features/catalogo/useCatalogo'
 import { useRegistroGasto } from '@/features/gastos/RegistroGasto'
 import { usePerfil } from '@/features/perfil/usePerfil'
-import { Dona, GraficoAcumulado, GraficoDiario, type PuntoGrafico, type SegmentoDona } from './Graficos'
+import { Dona, DonaVacia, GraficoAcumulado, GraficoDiario, type PuntoGrafico, type SegmentoDona } from './Graficos'
 import { PresupuestoConsolidado } from './PresupuestoConsolidado'
 import { RankingTendencia } from './Ranking'
 import { Tarjeta } from './Tarjeta'
+import { TarjetaKpi } from './TarjetaKpi'
+import { DashboardSkeleton } from './DashboardSkeleton'
 import { BarraFiltros, CeldaFiltro } from '@/components/ui/BarraFiltros'
 import { FiltroFecha } from '@/components/ui/FiltroFecha'
 import { useHoy } from '@/features/fondos/useHoy'
@@ -32,14 +33,12 @@ import { useFiltrosDashboard } from './useFiltrosDashboard'
 
 const TIPOS = [{ value: 'fixed', label: 'Fijo', icon: 'repeat' }, { value: 'variable', label: 'Variable', icon: 'tag' }]
 
-/** Indicador con acento: tinte muy suave, ícono en superficie coloreada y el importe como protagonista. */
-function Kpi({ etiqueta, valor, nota, tono, icono, acento }: { etiqueta: string; valor: string; nota: string; tono?: 'ok' | 'bad'; icono: ComponentType<{ className?: string }>; acento: Acento }) {
+/** Ayuda discreta dentro del panel: nunca sustituye a los indicadores ni a los gráficos. */
+function Aviso({ titulo, texto, children }: { titulo?: string; texto: string; children: ReactNode }) {
   return (
-    <div className={cn(claseAcento(acento), 'relative flex min-w-0 flex-col gap-1 rounded-2xl border border-[var(--a-bd)] bg-gradient-to-br from-[var(--a-soft)] to-surface px-5 py-4 pr-16')}>
-      <span className="text-sm font-medium text-muted">{etiqueta}</span>
-      <span className={cn('num break-words font-semibold leading-tight', valor.length > 10 ? 'text-xl' : 'text-[1.7rem]', tono === 'bad' && 'text-bad', tono === 'ok' && 'text-ok')}>{valor}</span>
-      <span className="break-words text-xs text-muted">{nota}</span>
-      <IconoAcento icono={icono} acento={acento} size="md" className="absolute right-4 top-4" />
+    <div role="note" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-3 text-sm">
+      <p className="min-w-0 flex-1 basis-64">{titulo && <b className="block">{titulo}</b>}<span className="text-muted">{texto}</span></p>
+      <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   )
 }
@@ -63,9 +62,13 @@ export function DashboardPage() {
   const [hoverAmbito, setHoverAmbito] = useState<string | null>(null)
 
   const cargando = panelQ.isPending || catalogo.isPending
-  const falla = panelQ.isError || catalogo.isError
-  const actualizando = panelQ.isFetching && panelQ.isPlaceholderData
   const panel = panelQ.data
+  // Error sin datos que mostrar: se dice y se ofrece reintentar (nunca ceros que parezcan una consulta correcta). Si falla solo una actualización de datos
+  // ya cargados, se conservan y se avisa.
+  const falla = (panelQ.isError && !panel) || catalogo.isError
+  const actualizacionFallida = panelQ.isError && Boolean(panel)
+  const actualizando = panelQ.isFetching && Boolean(panel)
+  const reintentar = () => { void panelQ.refetch(); if (catalogo.isError) catalogo.refetch() }
 
   const cruzados = hayCruzados(filtros)
   const hayFiltrosSerie = Boolean(filtros.ambito || filtros.categoria || filtros.subcategoria || filtros.medio || filtros.tipo)
@@ -92,7 +95,8 @@ export function DashboardPage() {
   const proyeccion = cierre
   // Variación: gasto del tramo comparable (hasta el corte) frente a su equivalente anterior.
   const totalTramo = useMemo(() => sumar((panel?.serie ?? []).filter((p) => p.fecha <= comp.corte).map((p) => p.monto)), [panel?.serie, comp.corte])
-  const varPct = filtros.dia || !comp.comparable ? null : variacion(totalTramo, totalPrev)
+  const variacionPeriodo = textoVariacion({ diaElegido: Boolean(filtros.dia), comparable: comp.comparable, actual: totalTramo, anterior: totalPrev })
+  const varPct = variacionPeriodo.pct
   const dias = valido ? diasEnRango(desde, hasta) : 0
 
   useCompletarCotizaciones(panel?.usd?.sin_cotizacion, desde, hasta)
@@ -118,6 +122,12 @@ export function DashboardPage() {
     return { id: a.id, nombre: amb?.name ?? 'Ámbito', valor: a.total, cantidad: a.cantidad, fill: colorVar(amb?.color_css) }
   })
   const irAGastos = () => navigate(`/gastos?${paramsGastos(filtros)}`)
+  const sinMovimientos = cantidad === 0
+  const sinCatalogo = catalogo.ambitos.length === 0
+  const notaVariacion = variacionPeriodo.motivo === 'dia' ? 'Con un día seleccionado no hay comparación'
+    : variacionPeriodo.motivo === 'sin-periodo' ? 'El período aún no empieza'
+      : variacionPeriodo.motivo === 'sin-base' ? 'El período anterior no tiene gasto con qué comparar'
+        : comp.parcial ? `Mismo tramo anterior (${formatFecha(ant.desde, formato)} – ${formatFecha(ant.hasta, formato)}): ${formatSoles(totalPrev)}` : `Período anterior: ${formatSoles(totalPrev)}`
 
 
   const resumenGrafico = `Gasto acumulado de ${etiquetaPeriodo}${cruzados ? ' con filtros' : ''}: ${formatSoles(total)}${proyeccion !== null ? `, cierre estimado ${formatSoles(proyeccion)} (estimación${proy?.confiabilidad === 'preliminar' ? ' preliminar' : ''})` : ''}`
@@ -150,43 +160,45 @@ export function DashboardPage() {
 
       {!valido ? (
         <ErrorState message="La fecha inicial es posterior a la final. Ajusta el rango." />
-      ) : cargando ? (
-        <div role="status" aria-label="Cargando dashboard" className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>
-          <Skeleton className="h-72" />
-          <Skeleton className="h-96" />
-          <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
-        </div>
       ) : falla ? (
-        <ErrorState message="No se pudieron cargar los datos del dashboard." onRetry={() => panelQ.refetch()} />
-      ) : Number(panel?.gasto_rango ?? 0) === 0 && !cruzados ? (
-        catalogo.ambitos.length === 0 ? (
-          <EmptyState icon={Receipt} title="Empieza configurando tu catálogo"
-            description="Aún no hay datos. Crea tus ámbitos, categorías y medios de pago, luego tus fondos con su presupuesto y, por último, registra tu primer gasto. Aquí verás tus indicadores cuando existan."
-            action={<div className="flex gap-2"><Button onClick={() => navigate('/catalogo')}>Ir al Catálogo</Button><Button variant="secondary" onClick={() => navigate('/fondos')}>Ir a Fondos</Button></div>} />
-        ) : (
-          <EmptyState icon={Receipt} title="No hay gastos en este período" description="Registra un gasto o cambia el rango de fechas para ver tus gráficos."
-            action={<div className="flex gap-2"><Button onClick={abrirNuevo}>Registrar gasto</Button><Button variant="secondary" onClick={() => navigate('/gastos?lote=1')}>Registrar mensuales</Button></div>} />
-        )
+        <ErrorState message="No se pudieron cargar los datos del dashboard." onRetry={reintentar} />
+      ) : cargando ? (
+        <DashboardSkeleton />
       ) : (
-        <div className={cn('flex flex-col gap-4 transition-opacity', actualizando && 'opacity-60')} aria-busy={actualizando}>
+        <div className={cn('flex flex-col gap-4 transition-opacity', panelQ.isPlaceholderData && 'opacity-60')} aria-busy={actualizando}>
+          {actualizando && <p role="status" className="-mb-2 flex items-center gap-1.5 self-end text-xs text-muted"><RefreshCw className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Actualizando…</p>}
+          {actualizacionFallida && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bad bg-bad-soft px-4 py-2.5 text-sm text-bad">
+              <p>No se pudo actualizar. Estás viendo los últimos datos cargados.</p>
+              <Button variant="secondary" onClick={reintentar}>Reintentar</Button>
+            </div>
+          )}
+          {sinCatalogo && (
+            <Aviso titulo="Empieza configurando tu catálogo" texto="Crea tus ámbitos, categorías y medios de pago; luego tus fondos con su presupuesto y, por último, registra tu primer gasto.">
+              <Button onClick={() => navigate('/catalogo')}>Ir al Catálogo</Button><Button variant="secondary" onClick={() => navigate('/fondos')}>Ir a Fondos</Button>
+            </Aviso>
+          )}
           <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi acento="indigo" icono={Wallet} etiqueta={cruzados ? 'Gasto con filtros actuales' : 'Gasto del período'} valor={formatSoles(total)} nota={`${cantidad} movimientos · ${filtros.dia ? '1 día' : `${dias} días`}`} />
-            <Kpi acento="sky" icono={ArrowLeftRight} etiqueta="Movimientos" valor={String(cantidad)} nota={`${Number(panel?.dias_con_gasto ?? 0)} días con gasto`} />
-            <Kpi
-              acento={varPct === null ? 'slate' : varPct > 0 ? 'red' : 'green'}
-              icono={varPct === null ? Minus : varPct > 0 ? TrendingUp : TrendingDown}
-              etiqueta="Variación vs período anterior"
-              valor={filtros.dia ? 'No aplica' : !comp.comparable ? 'Sin comparación' : varPct === null ? 'Sin base comparable' : `${varPct > 0 ? '+' : ''}${varPct.toFixed(1)}%`}
-              tono={varPct === null ? undefined : varPct > 0 ? 'bad' : 'ok'}
-              nota={filtros.dia ? 'Con un día seleccionado no hay comparación' : !comp.comparable ? 'El período aún no empieza' : varPct === null ? 'El período anterior no tiene gasto con qué comparar' : comp.parcial ? `Mismo tramo anterior (${formatFecha(ant.desde, formato)} – ${formatFecha(ant.hasta, formato)}): ${formatSoles(totalPrev)}` : `Período anterior: ${formatSoles(totalPrev)}`}
+            <TarjetaKpi acento="indigo" icono={Wallet} etiqueta={cruzados ? 'Gasto con filtros actuales' : 'Gasto del período'} valor={formatSoles(total)} nota={`${cantidad} movimientos · ${filtros.dia ? '1 día' : `${dias} días`}`} />
+            <TarjetaKpi acento="sky" icono={ArrowLeftRight} etiqueta="Movimientos" valor={String(cantidad)} nota={`${Number(panel?.dias_con_gasto ?? 0)} días con gasto`} />
+            <TarjetaKpi
+              acento={varPct === null || varPct === 0 ? 'slate' : varPct > 0 ? 'red' : 'green'}
+              icono={varPct === null || varPct === 0 ? Minus : varPct > 0 ? TrendingUp : TrendingDown}
+              etiqueta="Variación vs período anterior" valor={variacionPeriodo.valor} nota={notaVariacion}
             />
-            <Kpi acento="amber" icono={Trophy} etiqueta="Mayor gasto" valor={panel?.mayor ? formatSoles(Number(panel.mayor.amount)) : '—'} nota={panel?.mayor ? `${panel.mayor.description} · ${formatFecha(panel.mayor.expense_date, formato)}` : 'Sin movimientos con los filtros'} />
+            <TarjetaKpi acento="amber" icono={Trophy} etiqueta="Mayor gasto" valor={formatSoles(Number(panel?.mayor?.amount ?? 0))} nota={panel?.mayor ? `${panel.mayor.description} · ${formatFecha(panel.mayor.expense_date, formato)}` : 'Sin movimientos registrados'} />
           </section>
 
           <PresupuestoConsolidado r={resumen} etiquetaPeriodo={etiquetaPeriodo} />
 
           <Tarjeta titulo="Gasto acumulado" filtrada={hayFiltrosSerie}>
+            {sinMovimientos && !sinCatalogo && (cruzados ? (
+              <p role="note" className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">No hay gasto con estos filtros.</p>
+            ) : (
+              <Aviso texto="Todavía no hay movimientos en este período. Registra tu primer gasto para comenzar.">
+                <Button onClick={abrirNuevo}>Registrar gasto</Button><Button variant="secondary" onClick={() => navigate('/gastos?lote=1')}>Registrar mensuales</Button>
+              </Aviso>
+            ))}
             <div className="flex flex-wrap gap-2">
               <Pill tone="pri">{cruzados ? 'Con filtros' : 'Real'}: {formatSoles(total)}</Pill>
               {proy?.aplicable && proyeccion !== null && <Pill tone="warn">Cierre estimado{proy.confiabilidad === 'preliminar' ? ' (preliminar)' : ''}: {formatSoles(proyeccion)}</Pill>}
@@ -220,7 +232,12 @@ export function DashboardPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Tarjeta titulo="Distribución por ámbito" filtrada={Boolean(filtros.categoria || filtros.subcategoria || filtros.medio || filtros.tipo || filtros.dia)}>
-              {porAmbito.length === 0 ? <p className="text-sm text-muted">No hay gasto con estos filtros.</p> : (
+              {porAmbito.length === 0 ? (
+                <div className="my-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+                  <DonaVacia />
+                  <p className="min-w-56 flex-1 basis-56 text-center text-sm text-muted">{cruzados ? 'No hay gasto con estos filtros.' : 'Aún no hay ámbitos con gasto en este período.'}</p>
+                </div>
+              ) : (
                 <div className="my-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
                   {/* La dona mide lo que mide (12 rem) y no se estira; la leyenda se queda con el resto y, si no cabe a su lado con 14 rem, baja debajo de ella. */}
                   <div className="flex shrink-0 justify-center"><Dona datos={segmentos} total={totalAmbitos} seleccionado={filtros.ambito || null} onSeleccion={(id) => seleccionar('ambito', id)} hoverExterno={hoverAmbito} /></div>

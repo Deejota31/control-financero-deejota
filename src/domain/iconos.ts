@@ -1,3 +1,4 @@
+import { ICONOS_AMPLIADOS, ICONO_POR_NOMBRE } from './iconosAmpliados'
 import { ALIAS_ICONOS, ICONOS_CATALOGO, SECCIONES_ICONOS, type IconoCatalogo } from './iconosCatalogo'
 
 /** Minúsculas, sin tildes ni signos y con espacios simples: «  Barbería » → «barberia». */
@@ -11,6 +12,11 @@ const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'e', 'o', 'u
 const GENERICAS = new Set(['servicio', 'servicios', 'general', 'varios', 'compras', 'casa', 'otro', 'viaje', 'cuidado', 'mantenimiento', 'cuenta', 'equipo', 'lugar'])
 
 export interface Sugerencia { id: string; nombre: string; puntaje: number }
+
+const POR_ID = new Map(ICONOS_CATALOGO.map((i) => [i.id, i]))
+
+/** A igual coincidencia, se propone antes un ícono de la colección base que uno de la ampliada. */
+const AMPLIADOS = new Set(ICONOS_AMPLIADOS.map((i) => i.id))
 
 interface Indice { icono: IconoCatalogo; claves: { clave: string; palabras: number; principal: boolean }[] }
 
@@ -67,13 +73,16 @@ export function sugerirIconos(nombre: string, padre?: string | null, max = 5): S
         const pc = puntuar(normalizar(padre ?? ''), ctx, idx)
         p = p > 0 ? p + pc * 0.2 : pc > 0 ? Math.min(20, pc * 0.25) : 0
       }
-      if (p >= 12) puntajes.set(idx.icono.id, p)
+      if (p >= 12) puntajes.set(idx.icono.id, AMPLIADOS.has(idx.icono.id) ? p * 0.8 : p)
     }
   }
+  // Un nombre habitual de subcategoría propone primero su ícono propio.
+  const exacto = ICONO_POR_NOMBRE[n]
+  if (exacto) puntajes.set(exacto, 200)
   const lista = Array.from(puntajes, ([id, puntaje]) => ({ id, puntaje }))
     .sort((a, b) => b.puntaje - a.puntaje || a.id.localeCompare(b.id))
     .slice(0, max)
-    .map(({ id, puntaje }) => ({ id, nombre: ICONOS_CATALOGO.find((i) => i.id === id)!.nombre, puntaje: Math.round(puntaje) }))
+    .map(({ id, puntaje }) => ({ id, nombre: nombreDe(id), puntaje: Math.round(puntaje) }))
   if (lista.length >= 3) return lista
   // Completa con opciones generales (sin repetir)
   const generales = ICONOS_GENERALES.filter((g) => !lista.some((l) => l.id === g)).map((id) => ({ id, nombre: nombreDe(id), puntaje: 0 }))
@@ -82,7 +91,7 @@ export function sugerirIconos(nombre: string, padre?: string | null, max = 5): S
 
 export function nombreDe(id: string): string {
   const k = ALIAS_ICONOS[id] ?? id
-  return ICONOS_CATALOGO.find((i) => i.id === k)?.nombre ?? (k === 'tag' ? 'Etiqueta' : k === 'circle-ellipsis' ? 'Otros' : k)
+  return POR_ID.get(k)?.nombre ?? (k === 'tag' ? 'Etiqueta' : k === 'circle-ellipsis' ? 'Otros' : k)
 }
 
 /** Búsqueda por nombre y sinónimos (ignora tildes y mayúsculas). Con consulta vacía devuelve todo. */

@@ -1,6 +1,14 @@
 # Publicar en producción sin romperla
 
-Estado auditado el 2026-11-26 (solo lectura). Nada de esto se ha ejecutado en producción.
+**Ejecutado el 2026-11-28:** 40 migraciones, 4 funciones, limpieza horaria y publicación (`main` en `c714638`). Fusionar a `main` publica automáticamente. La auditoría de abajo es del 2026-11-26.
+
+## Restaurar desde un respaldo
+
+Los respaldos de `scripts/produccion/respaldar.mjs` quedan en `%LOCALAPPDATA%\deejota-produccion\respaldos\<fecha>\`: `base.dump`, `storage\` y `manifiesto.json` (huella para comparar).
+1. No restaurar encima de la base en uso: crear un proyecto o base vacía.
+2. `pg_restore -f - base.dump`, quitar las líneas `ALTER TABLE … SET (pg_attver=…)` y cargar el resultado con `psql` (así lo hace la comprobación del propio script, que restauró sin errores en local). La restauración en un proyecto alojado de Supabase **no está probada**.
+3. Subir los archivos de `storage\<bucket>\<ruta>` por la API de Storage y comparar recuentos y huellas con el manifiesto.
+4. Para volver a la aplicación anterior: Netlify → *Deploys* → publicar el despliegue previo. La versión anterior no puede adjuntar comprobantes nuevos con la base actual.
 
 ## Qué puede desplegar solo
 

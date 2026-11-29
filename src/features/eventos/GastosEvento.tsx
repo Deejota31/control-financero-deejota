@@ -1,3 +1,4 @@
+import { Cargando, SkFilas, SkFormulario } from '@/components/ui/Skeletons'
 import { formatOriginal } from '@/domain/moneda'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -6,7 +7,7 @@ import { Eye, Pencil, Unlink, Search } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
 import { Modal, ConfirmDialog } from '@/components/ui/Dialog'
-import { EmptyState, ErrorState, Pill, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState, Pill } from '@/components/ui/States'
 import { useCatalogo } from '@/features/catalogo/useCatalogo'
 import { DetalleGasto } from '@/features/gastos/DetalleGasto'
 import { GastoForm, inicialDesdeGasto, type ModoGasto } from '@/features/gastos/GastoForm'
@@ -55,7 +56,7 @@ export function GastosEvento({ evento, selector = false, compromiso, concepto, o
       <Field label="Importe mínimo">{(p) => <Input {...p} inputMode="decimal" value={f.min} onChange={(e) => cambiar({ min: e.target.value })} />}</Field><Field label="Importe máximo">{(p) => <Input {...p} inputMode="decimal" value={f.max} onChange={(e) => cambiar({ max: e.target.value })} />}</Field>
       {!selector && <Field label="Estado del gasto">{(p) => <select {...p} className={estiloSelect} value={f.estado} onChange={(e) => cambiar({ estado: e.target.value })}><option value="active">Activos</option><option value="annulled">Anulados</option><option value="all">Todos</option></select>}</Field>}
     </div></details>
-    {gastos.isPending ? <Skeleton className="h-48" /> : gastos.isError ? <ErrorState message="No se pudieron cargar los gastos." onRetry={() => void gastos.refetch()} /> : gastos.data.filas.length === 0 ? <EmptyState title="No hay gastos con estos filtros" /> : <ul aria-label={selector ? 'Gastos disponibles para asociar' : 'Gastos asociados al evento'} className="flex min-w-0 flex-col gap-2">{gastos.data.filas.map((g) => <li key={g.id} className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border border-line bg-surface p-3">
+    {gastos.isPending ? <Cargando etiqueta="Cargando gastos del evento"><SkFilas n={4} /></Cargando> : gastos.isError ? <ErrorState message="No se pudieron cargar los gastos." onRetry={() => void gastos.refetch()} /> : gastos.data.filas.length === 0 ? <EmptyState title="No hay gastos con estos filtros" /> : <ul aria-label={selector ? 'Gastos disponibles para asociar' : 'Gastos asociados al evento'} className="flex min-w-0 flex-col gap-2">{gastos.data.filas.map((g) => <li key={g.id} className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border border-line bg-surface p-3">
       {selector && <input type="checkbox" className="mt-1 size-5 shrink-0" aria-label={`Seleccionar ${g.description}`} checked={seleccion.has(g.id)} onChange={(e) => setSeleccion((v) => { const n = new Map(v); if (e.target.checked && n.size < 100) n.set(g.id, g); else n.delete(g.id); return n })} />}
       <div className="min-w-0 flex-1 basis-36"><p className="break-words text-sm font-semibold">{g.description}</p><p className="mt-1 text-xs text-muted">{formatFecha(g.expense_date)} · {nombre('medios', g.payment_method_id)}</p><p className="mt-1 break-words text-xs text-muted">{nombre('ambitos', g.ambito_id)} › {nombre('categorias', g.categoria_id)}{g.subcategoria_id ? ` › ${nombre('subcategorias', g.subcategoria_id)}` : ''}</p>{g.event_id && selector && <p className="mt-1 text-xs text-warn">{g.event_id === evento.id ? 'Ya está en este evento' : 'Pertenece a otro evento'}</p>}</div>
       <div className="flex flex-col items-end gap-1"><b className="num text-sm">{formatSoles(g.amount)}</b>{g.original_currency === 'USD' && <span className="num text-xs text-muted">{formatOriginal(g.original_amount, 'USD')}</span>}<span className="text-[11px] text-muted">{g.currency} · {g.expense_type === 'fixed' ? 'Fijo' : 'Variable'}</span>{g.status === 'annulled' && <Pill>Anulado · no suma</Pill>}</div>
@@ -82,6 +83,6 @@ function DetalleDesdeEvento({ gasto, onClose }: { gasto: Gasto; onClose: () => v
     return { gasto: g.data as GastoConFondos, fondos: new Map((fondos.data ?? []).map((f) => [f.id, f])) }
   } })
   if (modo) return <GastoForm modo={modo} gasto={modo === 'plantilla' ? undefined : gasto} inicial={modo === 'plantilla' ? inicialDesdeGasto(gasto) : undefined} onClose={onClose} />
-  if (!consulta.data) return <Modal open onOpenChange={(o) => !o && onClose()} title="Detalle del gasto">{consulta.isError ? <ErrorState message="No se pudo cargar el detalle." onRetry={() => void consulta.refetch()} /> : <Skeleton className="h-48" />}</Modal>
+  if (!consulta.data) return <Modal open onOpenChange={(o) => !o && onClose()} title="Detalle del gasto">{consulta.isError ? <ErrorState message="No se pudo cargar el detalle." onRetry={() => void consulta.refetch()} /> : <Cargando etiqueta="Cargando detalle"><SkFormulario /></Cargando>}</Modal>
   return <DetalleGasto g={consulta.data.gasto} fondoPorId={consulta.data.fondos} formato="dd/MM/yyyy" nom={{ ambito: new Map(catalogo.ambitos.map((i) => [i.id, i])), categoria: new Map(catalogo.categorias.map((i) => [i.id, i])), sub: new Map(catalogo.subcategorias.map((i) => [i.id, i])), medio: new Map(catalogo.medios.map((i) => [i.id, i])) }} onClose={onClose} onEditar={() => setModo('editar')} onClonar={() => setModo('clonar')} onPlantilla={() => setModo('plantilla')} />
 }

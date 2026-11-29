@@ -1,3 +1,4 @@
+import { Cargando, SkTabla } from '@/components/ui/Skeletons'
 import { Ban, Download, FileStack, ListChecks, Plus, Receipt, Search, SlidersHorizontal, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -5,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { Combobox, type ComboOption } from '@/components/ui/Combobox'
 import { ConfirmDialog } from '@/components/ui/Dialog'
-import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
+import { EmptyState, ErrorState } from '@/components/ui/States'
 import { aCsv, descargar } from '@/lib/csv'
 import { mensajeDeError } from '@/lib/errors'
 import { formatSoles } from '@/lib/format'
@@ -200,7 +201,7 @@ export function GastosPage() {
       )}
 
       {q.isPending ? (
-        <div className="flex flex-col gap-2" role="status" aria-label="Cargando gastos">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+        <Cargando etiqueta="Cargando gastos"><SkTabla /></Cargando>
       ) : q.isError ? (
         <ErrorState message="No se pudieron cargar los gastos." onRetry={() => q.refetch()} />
       ) : filas.length === 0 ? (

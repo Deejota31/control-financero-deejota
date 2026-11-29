@@ -2,6 +2,8 @@ import { Tag, type LucideIcon } from 'lucide-react'
 import { ALIAS_ICONOS, ICONOS_CATALOGO } from '@/domain/iconosCatalogo'
 import { COMPONENTES_ICONO } from './iconosComponentes'
 
+const NOMBRES = new Map(ICONOS_CATALOGO.map((i) => [i.id, i.nombre]))
+
 /** Identificador vigente de una clave guardada (p. ej. la antigua «home» ahora es «house»). */
 export const claveIcono = (key: string | null | undefined): string => (key ? (ALIAS_ICONOS[key] ?? key) : 'tag')
 
@@ -13,7 +15,7 @@ export function iconFor(key: string | null | undefined): LucideIcon {
 /** Nombre en español de un ícono (para tooltips y lectores de pantalla). */
 export function nombreIcono(key: string | null | undefined): string {
   const k = claveIcono(key)
-  return ICONOS_CATALOGO.find((i) => i.id === k)?.nombre ?? (k === 'tag' ? 'Etiqueta' : k === 'circle-ellipsis' ? 'Otros' : 'Ícono')
+  return NOMBRES.get(k) ?? (k === 'tag' ? 'Etiqueta' : k === 'circle-ellipsis' ? 'Otros' : 'Ícono')
 }
 
 /**
