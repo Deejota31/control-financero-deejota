@@ -34,6 +34,19 @@ El código de `main` tiene además dos fallos que la revisión automática del P
 - Aplicación: Netlify → *Deploys* → publicar un despliegue anterior (vuelta inmediata).
 - Base de datos: no hay «deshacer». Cada migración documenta su reversión en su cabecera; ante una duda, restaurar la copia.
 
+## Riesgo residual: caché de comprobantes
+
+La CDN de Supabase Storage guarda copias de las descargas **por dirección y sesión**. La base bloquea de inmediato; la copia tarda en desaparecer.
+
+| Situación (medido en staging, plan gratuito, 2026-11-26) | Quién la obtiene y hasta cuándo |
+|---|---|
+| Archivo eliminado | Solo la sesión que ya lo había descargado y sus enlaces firmados previos: 22 s en la última prueba, 75 s en una anterior |
+| Cuarentena (el archivo se mueve) | Igual: 31 s en la última prueba. Sin moverlo seguía disponible a los 15 minutos |
+| Cuarentena marcada por SQL o movimiento fallido | Hasta que la limpieza horaria lo mueva (hasta 1 hora) y unos segundos más |
+| Otra sesión, otra persona, visitante o enlace firmado nuevo | Denegado de inmediato |
+
+**Implicaciones:** no se expone a nadie que no hubiera obtenido ya el archivo, pero quien lo descargó puede volver a pedirlo durante ese intervalo, también tras eliminar su cuenta. Lo ya guardado en un dispositivo no se puede retirar. El proveedor no garantiza estos tiempos: la prueba exige que no haya lecturas desde los 90 s y debe repetirse (`con-credenciales.ps1 probar-cache`) si cambia el plan o el almacenamiento. Cuarentena urgente: llamar a `purge-uploads` a mano en lugar de esperar.
+
 ## Orden correcto: base de datos → funciones → aplicación
 
 Hazlo en una ventana sin uso: entre el paso 2 y el 4, la aplicación **antigua no puede adjuntar comprobantes nuevos** (la base ya exige que el servidor los valide).
