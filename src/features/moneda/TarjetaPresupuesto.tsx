@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 import { formatFecha, toIso } from '@/lib/format'
 import { useCotizaciones } from './useCotizaciones'
 
-const MONEDAS_UI: { valor: Moneda; etiqueta: string }[] = [{ valor: 'USD', etiqueta: 'US$ USD' }, { valor: 'PEN', etiqueta: 'S/ PEN' }]
+const MONEDAS_UI: { valor: Moneda; etiqueta: string }[] = [{ valor: 'PEN', etiqueta: 'S/ PEN' }, { valor: 'USD', etiqueta: 'US$ USD' }]
 
 /**
  * Presupuesto de un fondo: importe grande y centrado con selector PEN/USD dentro de la tarjeta (mismo lenguaje visual que el importe de un gasto).

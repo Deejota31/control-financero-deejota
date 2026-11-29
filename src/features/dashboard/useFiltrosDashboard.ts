@@ -26,6 +26,9 @@ function leer(p: URLSearchParams): FiltrosDashboard {
   }
 }
 
+export type Vista = 'resumen' | 'historico' | 'analisis'
+const leerVista = (p: URLSearchParams): Vista => { const v = p.get('vista'); return v === 'historico' || v === 'analisis' ? v : 'resumen' }
+
 /**
  * Única fuente de verdad de los filtros del Dashboard (período + selección cruzada), guardada en la URL:
  * se puede recargar, compartir y volver atrás sin perder el contexto.
@@ -66,5 +69,21 @@ export function useFiltrosDashboard(catalogo: Catalogo) {
     seleccionar: (clave: ClaveFiltro, valor: string) => aplicar((f) => aplicarSeleccion(f, clave, valor, rel)),
     fijarPeriodo: (desde: string, hasta: string) => aplicar((f) => conPeriodo(f, desde, hasta)),
     limpiar: () => aplicar(limpiarCruzados),
+    /** Pestaña del Dashboard, también en la URL. */
+    vista: leerVista(params),
+    /** Cambia de pestaña y, opcionalmente, de período en una sola actualización de la URL. */
+    cambiarVista: (vista: Vista, periodo?: { desde: string; hasta: string }) => {
+      const out = new URLSearchParams(window.location.search)
+      if (periodo) {
+        const f = conPeriodo(leer(out), periodo.desde, periodo.hasta)
+        for (const k of CLAVES) {
+          if (f[k] === '' || f[k] === FILTROS_PERIODO_ACTUAL[k]) out.delete(k)
+          else out.set(k, f[k])
+        }
+      }
+      if (vista === 'resumen') out.delete('vista')
+      else out.set('vista', vista)
+      setParams(out, { replace: true })
+    },
   }
 }

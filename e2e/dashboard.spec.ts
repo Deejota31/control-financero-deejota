@@ -94,7 +94,7 @@ test.describe('Dashboard', () => {
     await page.mouse.move(caja.x + caja.width * 0.12, caja.y + caja.height * 0.5, { steps: 6 })
     await page.mouse.down()
     await page.mouse.up()
-    await expect(page.getByRole('button', { name: 'Quitar día' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Limpiar día' })).toBeVisible()
     await expect(page).toHaveURL(/dia=\d{4}-\d{2}-\d{2}/)
     const dia = new URL(page.url()).searchParams.get('dia')!
     await expect.poll(() => valorKpi(page, 'Gasto con filtros actuales')).toBeCloseTo(sqlTotal(`and expense_date = '${dia}'`), 2)

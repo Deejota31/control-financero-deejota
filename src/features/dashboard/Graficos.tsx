@@ -3,6 +3,7 @@ import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Pie, PieChart,
 import { TooltipGrafico, TTAlerta, TTBarra, TTCabecera, TTMetrica, TTPrincipal } from '@/components/ui/TooltipGrafico'
 import type { PuntoDiario } from '@/domain/dashboard'
 import { cn } from '@/lib/cn'
+import { elementoPulsado } from './analiticas/comun'
 import { formatFecha, formatFechaLarga, formatMes, formatSoles, formatSolesCorto } from '@/lib/format'
 
 const EJE = { fill: 'var(--chart-axis)', fontSize: 12 }
@@ -63,13 +64,6 @@ function TooltipDia({ active, payload, formato, mostrarIdeal, serie, variante }:
   )
 }
 
-function diaDeEstado(state: unknown, serie: PuntoGrafico[]): string | null {
-  const s = state as { activeLabel?: string | number; activeTooltipIndex?: number | string } | undefined
-  if (typeof s?.activeLabel === 'string') return s.activeLabel
-  const i = Number(s?.activeTooltipIndex)
-  return Number.isInteger(i) && serie[i] ? serie[i].fecha : null
-}
-
 const tickDia = (f: string) => String(Number(f.slice(8)))
 
 /**
@@ -96,9 +90,9 @@ const sinValores = (serie: PuntoGrafico[], claves: ('acumulado' | 'ideal' | 'pro
 
 export function GraficoAcumulado({ serie, formato, dia, onDia, mostrarIdeal, resumen }: GraficoTemporalProps & { resumen: string }) {
   return (
-    <div role="img" aria-label={resumen} className="h-72 w-full">
+    <div role="img" aria-label={resumen} className="h-72 w-full" onClick={(e) => { const p = elementoPulsado(e, serie, 'puntos'); if (p) onDia(p.fecha) }}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={serie} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} onClick={(s) => { const f = diaDeEstado(s, serie); if (f) onDia(f) }} style={{ cursor: 'pointer' }}>
+        <ComposedChart data={serie} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} style={{ cursor: 'pointer' }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="fecha" tickFormatter={tickDia} tick={EJE} tickLine={false} axisLine={{ stroke: 'var(--line)' }} ticks={marcasDias(serie)} interval={0} />
           <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} {...(sinValores(serie, mostrarIdeal ? ['acumulado', 'ideal', 'proyeccion'] : ['acumulado', 'proyeccion']) ? { domain: [0, 100], allowDataOverflow: true } : {})} />
@@ -115,9 +109,9 @@ export function GraficoAcumulado({ serie, formato, dia, onDia, mostrarIdeal, res
 
 export function GraficoDiario({ serie, formato, dia, onDia }: Omit<GraficoTemporalProps, 'mostrarIdeal'>) {
   return (
-    <div role="img" aria-label="Gasto por día del período. Selecciona una barra para filtrar por ese día." className="h-36 w-full">
+    <div role="img" aria-label="Gasto por día del período. Selecciona una barra para filtrar por ese día." className="h-36 w-full" onClick={(e) => { const p = elementoPulsado(e, serie, 'bandas'); if (p) onDia(p.fecha) }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={serie} margin={{ top: 4, right: 12, bottom: 0, left: 0 }} onClick={(s) => { const f = diaDeEstado(s, serie); if (f) onDia(f) }} style={{ cursor: 'pointer' }}>
+        <BarChart data={serie} margin={{ top: 4, right: 12, bottom: 0, left: 0 }} style={{ cursor: 'pointer' }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="fecha" tickFormatter={tickDia} tick={EJE} tickLine={false} axisLine={{ stroke: 'var(--line)' }} ticks={marcasDias(serie)} interval={0} />
           <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} tickCount={3} {...(sinValores(serie, ['gasto']) ? { domain: [0, 100], allowDataOverflow: true } : {})} />
