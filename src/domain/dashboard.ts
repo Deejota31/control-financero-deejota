@@ -24,6 +24,28 @@ export function esMesCompleto(desde: string, hasta: string): boolean {
   return desde.endsWith('-01') && iso(endOfMonth(d(desde))) === hasta
 }
 
+export interface ReferenciaPresupuesto {
+  valor: number
+  /** Texto de la línea, la leyenda y el tooltip: deja claro si es el total y cuántos meses suma. */
+  etiqueta: string
+  /** Hay filtros: el gasto dibujado es parcial y el presupuesto sigue siendo el total del período. */
+  filtrado: boolean
+}
+
+/** Límite que se dibuja como línea horizontal en el gasto acumulado. null: no hay presupuesto configurado y no se dibuja ninguna referencia. */
+export function referenciaPresupuesto(presupuesto: number | null, desde: string, hasta: string, filtrado: boolean): ReferenciaPresupuesto | null {
+  if (presupuesto === null || presupuesto <= 0) return null
+  const meses = (Number(hasta.slice(0, 4)) - Number(desde.slice(0, 4))) * 12 + Number(hasta.slice(5, 7)) - Number(desde.slice(5, 7)) + 1
+  const nombre = meses === 1 && !esMesCompleto(desde, hasta) ? 'Presupuesto mensual' : 'Presupuesto'
+  return { valor: presupuesto, etiqueta: `${filtrado ? 'Presupuesto total' : nombre}${meses > 1 ? ` (${meses} meses)` : ''}`, filtrado }
+}
+
+/** Cuánto queda del límite, o cuánto se ha superado. Gastar exactamente el presupuesto no es un exceso. */
+export function saldoPresupuesto(gastado: number, presupuesto: number): { exceso: boolean; importe: number } {
+  const dif = aCentimos(presupuesto) - aCentimos(gastado)
+  return { exceso: dif < 0, importe: deCentimos(Math.abs(dif)) }
+}
+
 /** Rango anterior comparable: el mes calendario previo si el rango es un mes completo; si no, el de igual duración. */
 export function rangoAnterior(desde: string, hasta: string): { desde: string; hasta: string } {
   if (esMesCompleto(desde, hasta)) {

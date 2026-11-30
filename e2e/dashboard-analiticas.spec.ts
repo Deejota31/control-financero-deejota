@@ -59,6 +59,65 @@ test.describe('Dashboard: analíticas', () => {
     expect(errores).toEqual([])
   })
 
+  const acumulado = (page: Page) => seccion(page, 'Gasto acumulado')
+  const lineaLimite = (page: Page) => acumulado(page).locator('.linea-presupuesto line')
+  /** Altura (px) del final de la línea de ritmo ideal, que termina exactamente en el presupuesto. */
+  const finRitmoIdeal = (page: Page) => acumulado(page).locator('path.recharts-line-curve[stroke-dasharray="1 5"]').evaluate((p: SVGPathElement) => p.getPointAtLength(p.getTotalLength()).y)
+  /** Cambia solo la respuesta que recibe el navegador: la base no se toca. */
+  const simularPanel = (page: Page, cambio: Record<string, unknown>) => page.route('**/rest/v1/rpc/dashboard_panel', async (r) => {
+    const respuesta = await r.fetch()
+    await r.fulfill({ response: respuesta, json: { ...(await respuesta.json()), ...cambio } })
+  })
+
+  test('Gasto acumulado: una sola línea de presupuesto, en su importe, con tooltip y sin la tarjeta de proyección', async ({ page }) => {
+    const errores = vigilarConsola(page), escrituras = vigilarEscrituras(page)
+    await iniciarSesion(page)
+    const asignado = (await page.getByText('Presupuesto asignado', { exact: true }).locator('xpath=ancestor::div[1]').innerText()).match(/S\/ [\d,]+\.\d{2}/)![0]
+    await expect(page.getByRole('heading', { name: 'Proyección comparada' })).toHaveCount(0)
+    await expect(page.getByText('Ritmo diario variable')).toHaveCount(0)
+    await expect(lineaLimite(page)).toHaveCount(1)
+    await expect(acumulado(page).locator('.etiqueta-presupuesto')).toHaveText(`Presupuesto: ${asignado}`)
+    expect(Number(await lineaLimite(page).getAttribute('y1'))).toBeCloseTo(await finRitmoIdeal(page), 0)
+    await acumulado(page).locator('.recharts-surface').first().hover({ position: { x: 90, y: 140 } })
+    const globo = acumulado(page).locator('.recharts-tooltip-wrapper').first()
+    for (const x of ['Acumulado', 'Presupuesto', asignado, 'Ritmo ideal']) await expect(globo).toContainText(x)
+    await expect(globo).toContainText(/Presupuesto restante|Presupuesto superado/)
+    // Con filtros la línea sigue siendo el total del período y se dice así.
+    await page.getByLabel('Ámbitos').getByRole('button', { name: /^Hogar/ }).click()
+    await expect(acumulado(page).locator('.etiqueta-presupuesto')).toHaveText(`Presupuesto total: ${asignado}`)
+    await expect(acumulado(page).getByText('Ritmo ideal')).toHaveCount(0)
+    await expect(lineaLimite(page)).toHaveCount(1)
+    expect(escrituras).toEqual([])
+    expect(errores).toEqual([])
+  })
+
+  test('Gasto acumulado con exceso: el límite sigue visible, el eje no recorta el gasto y se avisa con texto', async ({ page }) => {
+    await simularPanel(page, { presupuesto: 100 })
+    await iniciarSesion(page)
+    await expect(acumulado(page).getByText(/^Presupuesto superado en S\//)).toBeVisible()
+    await expect(acumulado(page).locator('.etiqueta-presupuesto')).toHaveText('Presupuesto: S/ 100.00')
+    const lienzo = (await acumulado(page).locator('.recharts-surface').first().boundingBox())!
+    const area = (await acumulado(page).locator('.recharts-area-curve').boundingBox())!
+    expect(area.y).toBeGreaterThanOrEqual(lienzo.y)
+    expect(area.y).toBeLessThan((await lineaLimite(page).boundingBox())!.y)
+  })
+
+  test('Gasto acumulado sin gastos ni presupuesto: el gráfico se mantiene y no inventa un límite', async ({ page }) => {
+    await iniciarSesion(page)
+    await page.goto('/?desde=2031-03-01&hasta=2031-03-31')
+    await expect(acumulado(page).getByText('Sin presupuesto configurado')).toBeVisible()
+    await expect(lineaLimite(page)).toHaveCount(0)
+    await expect(acumulado(page).locator('.recharts-surface').first()).toBeVisible()
+  })
+
+  test('Gasto acumulado con presupuesto y sin gastos: línea del límite y gasto en cero', async ({ page }) => {
+    await simularPanel(page, { presupuesto: 3680, serie: [] })
+    await iniciarSesion(page)
+    await expect(acumulado(page).locator('.etiqueta-presupuesto')).toHaveText('Presupuesto: S/ 3,680.00')
+    await expect(lineaLimite(page)).toBeAttached()
+    await expect(acumulado(page).getByText(/Presupuesto superado/)).toHaveCount(0)
+  })
+
   test('ranking: permite ver hasta diez', async ({ page }) => {
     await iniciarSesion(page)
     const r = seccion(page, 'Ranking con tendencia')
@@ -165,8 +224,12 @@ test.describe('Dashboard: analíticas', () => {
     await celda.hover()
     for (const x of ['Total gastado', 'Mayor gasto', 'Ámbito predominante']) await expect(page.getByRole('tooltip')).toContainText(x)
     const bloque = seccion(page, 'Mapa de gastos').locator('[data-bloque]').first()
-    await bloque.hover()
-    await expect(page.getByRole('tooltip')).toContainText('Del total filtrado')
+    // El tooltip se cierra si el mapa se desplaza justo al montarse: se repite el gesto, como haría una persona.
+    await expect(async () => {
+      await page.mouse.move(0, 0)
+      await bloque.hover()
+      await expect(page.getByRole('tooltip')).toContainText('Del total filtrado', { timeout: 2000 })
+    }).toPass({ timeout: 15_000 })
     await pestana(page, 'Histórico')
     const e = seccion(page, 'Evolución mensual')
     await e.locator('.recharts-bar-rectangle').last().hover()
@@ -215,6 +278,21 @@ test.describe('Dashboard: analíticas', () => {
       await seccion(page, 'Evolución mensual').locator(`[data-mes="${INI.slice(0, 7)}"]`).click()
       await seccion(page, 'Evolución por ámbito').getByRole('button', { name: /^Hogar, / }).last().click()
       expect(await sinDesborde(page), 'histórico').toBeLessThanOrEqual(0)
+    })
+  }
+
+  for (const ancho of [360, 390, 412]) {
+    test(`el tooltip del gasto acumulado no se sale de la pantalla a ${ancho} px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 844 })
+      await iniciarSesion(page)
+      await expect(lineaLimite(page)).toHaveCount(1)
+      const lienzo = acumulado(page).locator('.recharts-surface').first()
+      const w = (await lienzo.boundingBox())!.width
+      for (const parte of [0.3, 0.5, 0.7, 0.95]) {
+        await lienzo.hover({ position: { x: w * parte, y: 130 } })
+        await expect(acumulado(page).locator('.recharts-tooltip-wrapper').first()).toContainText('Presupuesto')
+        await expect.poll(() => sinDesborde(page)).toBeLessThanOrEqual(0)
+      }
     })
   }
 

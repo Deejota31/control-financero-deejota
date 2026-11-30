@@ -1,7 +1,8 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Pie, PieChart, Rectangle, ReferenceLine, ResponsiveContainer, Sector, Tooltip, XAxis, YAxis } from 'recharts'
 import { TooltipGrafico, TTAlerta, TTBarra, TTCabecera, TTMetrica, TTPrincipal } from '@/components/ui/TooltipGrafico'
-import type { PuntoDiario } from '@/domain/dashboard'
+import { saldoPresupuesto, type PuntoDiario, type ReferenciaPresupuesto } from '@/domain/dashboard'
 import { cn } from '@/lib/cn'
 import { elementoPulsado } from './analiticas/comun'
 import { formatFecha, formatFechaLarga, formatMes, formatSoles, formatSolesCorto } from '@/lib/format'
@@ -18,13 +19,16 @@ interface TooltipProps {
   mostrarIdeal: boolean
   /** Serie completa: sirve para calcular qué parte del mes representa el día. */
   serie: PuntoGrafico[]
+  presupuesto?: ReferenciaPresupuesto | null
+  /** Importe estimado al final del período; null si no hay proyección. */
+  cierre?: number | null
 }
 
 /**
  * Tooltip de los gráficos temporales. Acumulado (variante A, evolución): fecha → acumulado y ritmo ideal → datos del día → diferencia.
  * Diario (A compacto): fecha → gasto del día como protagonista → movimientos, peso en el mes y acumulado.
  */
-function TooltipDia({ active, payload, formato, mostrarIdeal, serie, variante }: TooltipProps & { variante: 'acumulado' | 'diario' }) {
+function TooltipDia({ active, payload, formato, mostrarIdeal, serie, variante, presupuesto = null, cierre = null }: TooltipProps & { variante: 'acumulado' | 'diario' }) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload
   const mes = p.fecha.slice(0, 7)
@@ -37,7 +41,7 @@ function TooltipDia({ active, payload, formato, mostrarIdeal, serie, variante }:
 
   if (variante === 'diario') {
     return (
-      <TooltipGrafico>
+      <TooltipGrafico className="max-[420px]:w-60">
         <TTCabecera titulo={formatFecha(p.fecha, formato)} subtitulo={<span className="first-letter:uppercase">{fechaLarga.split(' ')[0]}</span>} />
         <TTPrincipal etiqueta="Gasto del día" valor={formatSoles(p.gasto)} />
         <div className="flex flex-col gap-1">
@@ -49,16 +53,22 @@ function TooltipDia({ active, payload, formato, mostrarIdeal, serie, variante }:
       </TooltipGrafico>
     )
   }
+  const saldo = presupuesto && p.acumulado !== null ? saldoPresupuesto(p.acumulado, presupuesto.valor) : null
   return (
-    <TooltipGrafico>
+    <TooltipGrafico className="max-[420px]:w-60">
       <TTCabecera titulo={formatFecha(p.fecha, formato)} subtitulo={<span className="first-letter:uppercase">{fechaLarga.split(' ')[0]}</span>} />
-      {p.acumulado !== null ? <TTPrincipal etiqueta="Acumulado" valor={formatSoles(p.acumulado)} /> : p.proyeccion !== null && <TTPrincipal etiqueta="Cierre estimado (estimación)" valor={formatSoles(p.proyeccion)} />}
+      {p.acumulado !== null ? <TTPrincipal etiqueta="Acumulado" valor={formatSoles(p.acumulado)} /> : p.proyeccion !== null && <TTPrincipal etiqueta="Estimación a esta fecha" valor={formatSoles(p.proyeccion)} />}
       <div className="flex flex-col gap-1">
         {mostrarIdeal && p.ideal !== null && <TTMetrica etiqueta="Ritmo ideal" valor={formatSoles(p.ideal)} />}
         <TTMetrica etiqueta="Gasto del día" valor={formatSoles(p.gasto)} />
         <TTMetrica etiqueta="Movimientos" valor={p.cantidad} />
         {delMes}
+        {presupuesto && <TTMetrica etiqueta={presupuesto.etiqueta} valor={formatSoles(presupuesto.valor)} />}
+        {/* Con filtros no hay «restante»: el presupuesto es del total, no de lo filtrado. */}
+        {saldo && !saldo.exceso && !presupuesto?.filtrado && <TTMetrica etiqueta="Presupuesto restante" valor={formatSoles(saldo.importe)} />}
+        {cierre !== null && <TTMetrica etiqueta="Cierre estimado" valor={formatSoles(cierre)} />}
       </div>
+      {saldo?.exceso && <TTAlerta tono="bad"><span className="inline-flex items-center gap-1.5"><TriangleAlert className="size-3.5 shrink-0 self-center" aria-hidden="true" />{presupuesto?.filtrado ? 'Lo filtrado supera el total' : 'Presupuesto superado'}</span><span className="num whitespace-nowrap font-semibold">{formatSoles(saldo.importe)}</span></TTAlerta>}
       {dif !== null && <TTAlerta tono={dif > 0 ? 'bad' : 'ok'}><span>{dif > 0 ? 'Por encima del ideal' : 'Por debajo del ideal'}</span><span className="num whitespace-nowrap font-semibold">{formatSoles(Math.abs(dif))}</span></TTAlerta>}
     </TooltipGrafico>
   )
@@ -88,18 +98,22 @@ interface GraficoTemporalProps {
 /** Sin ningún valor que dibujar, el eje Y necesita un rango propio para seguir mostrando la línea base en cero. */
 const sinValores = (serie: PuntoGrafico[], claves: ('acumulado' | 'ideal' | 'proyeccion' | 'gasto')[]) => serie.every((p) => claves.every((k) => !p[k]))
 
-export function GraficoAcumulado({ serie, formato, dia, onDia, mostrarIdeal, resumen }: GraficoTemporalProps & { resumen: string }) {
+export function GraficoAcumulado({ serie, formato, dia, onDia, mostrarIdeal, resumen, presupuesto, cierre }: GraficoTemporalProps & { resumen: string; presupuesto: ReferenciaPresupuesto | null; cierre: number | null }) {
+  // Si el límite queda pegado al eje (gasto muy por encima), la etiqueta va sobre la línea y a la derecha, donde no tapa nada.
+  const limiteAbajo = Boolean(presupuesto) && presupuesto!.valor < Math.max(0, ...serie.map((p) => Math.max(p.acumulado ?? 0, p.proyeccion ?? 0))) * 0.15
   return (
     <div role="img" aria-label={resumen} className="h-72 w-full" onClick={(e) => { const p = elementoPulsado(e, serie, 'puntos'); if (p) onDia(p.fecha) }}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={serie} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} style={{ cursor: 'pointer' }}>
           <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="fecha" tickFormatter={tickDia} tick={EJE} tickLine={false} axisLine={{ stroke: 'var(--line)' }} ticks={marcasDias(serie)} interval={0} />
-          <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} {...(sinValores(serie, mostrarIdeal ? ['acumulado', 'ideal', 'proyeccion'] : ['acumulado', 'proyeccion']) ? { domain: [0, 100], allowDataOverflow: true } : {})} />
-          <Tooltip content={<TooltipDia formato={formato} mostrarIdeal={mostrarIdeal} serie={serie} variante="acumulado" />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} wrapperStyle={{ outline: 'none', zIndex: 30 }} />
+          <YAxis tickFormatter={formatSolesCorto} tick={EJE} tickLine={false} axisLine={false} width={64} {...(!presupuesto && sinValores(serie, mostrarIdeal ? ['acumulado', 'ideal', 'proyeccion'] : ['acumulado', 'proyeccion']) ? { domain: [0, 100], allowDataOverflow: true } : {})} />
+          <Tooltip content={<TooltipDia formato={formato} mostrarIdeal={mostrarIdeal} serie={serie} variante="acumulado" presupuesto={presupuesto} cierre={cierre} />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} wrapperStyle={{ outline: 'none', zIndex: 30 }} />
           <Area type="monotone" dataKey="acumulado" stroke="var(--chart-series-1)" strokeWidth={2.5} fill="var(--chart-series-1)" fillOpacity={0.12} connectNulls={false} dot={false} activeDot={{ r: 6, stroke: 'var(--surface)', strokeWidth: 2 }} isAnimationActive={false} name="Gasto acumulado" />
           {mostrarIdeal && <Line type="linear" dataKey="ideal" stroke="var(--muted)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" dot={false} activeDot={false} isAnimationActive={false} name="Ritmo ideal" />}
           <Line type="linear" dataKey="proyeccion" stroke="var(--chart-series-5)" strokeWidth={2.5} strokeDasharray="6 5" dot={false} activeDot={false} isAnimationActive={false} name="Cierre estimado" />
+          {presupuesto && <ReferenceLine y={presupuesto.valor} className="linea-presupuesto" stroke="var(--chart-series-6)" strokeWidth={1.5} ifOverflow="extendDomain"
+            label={{ value: `${presupuesto.etiqueta}: ${formatSoles(presupuesto.valor)}`, className: 'etiqueta-presupuesto', position: limiteAbajo ? 'insideBottomRight' : 'insideTopLeft', fill: 'var(--fg)', fontSize: 11, fontWeight: 600, stroke: 'var(--surface)', strokeWidth: 3, paintOrder: 'stroke' }} />}
           {dia && <ReferenceLine x={dia} stroke="var(--pri)" strokeWidth={2} label={{ value: tickDia(dia), position: 'top', fill: 'var(--pri)', fontSize: 11 }} />}
         </ComposedChart>
       </ResponsiveContainer>
