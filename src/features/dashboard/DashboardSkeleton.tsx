@@ -15,7 +15,12 @@ export function DashboardSkeleton() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-[4.5rem] rounded-xl" />)}</div>
         </div>
       </div>
-      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"><SkTitulo /><SkGrafico /><SkGrafico alto="h-36" /></div>
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"><SkTitulo />
+        <div className="flex flex-wrap gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-6 w-36 rounded-full" />)}</div>
+        <SkGrafico alto="h-72" />
+        <div className="flex flex-wrap justify-center gap-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-3 w-24" />)}</div>
+        <SkGrafico alto="h-36" />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col items-center gap-4 rounded-xl border border-line bg-surface p-4"><SkTitulo className="self-start" /><Skeleton className="size-44 rounded-full" /></div>
         <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"><SkTitulo /><SkFilas n={4} /></div>

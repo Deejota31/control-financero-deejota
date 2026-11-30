@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agruparPor, diasEnRango, proyeccionCierre, rangoAnterior, rangoComparable, ritmoIdeal, serieDiaria, total, variacion, type GastoBasico } from './dashboard'
+import { agruparPor, diasEnRango, proyeccionCierre, rangoAnterior, rangoComparable, ritmoIdeal, serieDiaria, total, variacion, type GastoBasico, referenciaPresupuesto, saldoPresupuesto } from './dashboard'
 
 const g = (fecha: string, monto: number, ambito = 'a', cat = 'c', sub: string | null = null): GastoBasico => ({ expense_date: fecha, amount: monto, ambito_id: ambito, categoria_id: cat, subcategoria_id: sub })
 
@@ -148,5 +148,24 @@ describe('precisión monetaria', () => {
     expect(variacion(0, 0)).toBeNull()
     expect(variacion(500, -3)).toBeNull()
     expect(variacion(0, 100)).toBe(-100)
+  })
+})
+
+describe('línea de presupuesto', () => {
+  it('no se inventa sin presupuesto configurado', () => {
+    expect(referenciaPresupuesto(null, '2026-11-01', '2026-11-30', false)).toBeNull()
+    expect(referenciaPresupuesto(0, '2026-11-01', '2026-11-30', false)).toBeNull()
+  })
+  it('conserva el importe y rotula total, parcial y varios meses', () => {
+    expect(referenciaPresupuesto(3680, '2026-11-01', '2026-11-30', false)).toEqual({ valor: 3680, etiqueta: 'Presupuesto', filtrado: false })
+    expect(referenciaPresupuesto(3680, '2026-11-01', '2026-11-30', true)).toEqual({ valor: 3680, etiqueta: 'Presupuesto total', filtrado: true })
+    expect(referenciaPresupuesto(3680, '2026-11-05', '2026-11-10', false)?.etiqueta).toBe('Presupuesto mensual')
+    expect(referenciaPresupuesto(7360, '2026-12-01', '2027-01-31', false)?.etiqueta).toBe('Presupuesto (2 meses)')
+    expect(referenciaPresupuesto(7360, '2026-10-01', '2026-11-30', true)?.etiqueta).toBe('Presupuesto total (2 meses)')
+  })
+  it('calcula restante y exceso en céntimos', () => {
+    expect(saldoPresupuesto(0.1 + 0.2, 0.3)).toEqual({ exceso: false, importe: 0 })
+    expect(saldoPresupuesto(100.05, 100)).toEqual({ exceso: true, importe: 0.05 })
+    expect(saldoPresupuesto(40, 100)).toEqual({ exceso: false, importe: 60 })
   })
 })

@@ -61,6 +61,7 @@ const mesCorto = (iso: string) => new Intl.DateTimeFormat('es-PE', { month: 'sho
 export function RankingTendencia({ catalogo, filtros, hoy, seleccionar }: Props) {
   const q = useDatosRanking(filtros.desde, filtros.hasta, filtros.desde <= filtros.hasta)
   const [dim, setDim] = useState<Dim>('categoria')
+  const [cuantos, setCuantos] = useState<5 | 10>(5)
 
   const nombres = useMemo(() => {
     const m = (xs: { id: string; name: string; icon_key: string; color_css?: string }[]) => new Map(xs.map((x) => [x.id, x]))
@@ -86,8 +87,8 @@ export function RankingTendencia({ catalogo, filtros, hoy, seleccionar }: Props)
       {q.isError ? <ErrorState message="No se pudo cargar el ranking." onRetry={() => void q.refetch()} /> : q.isPending || !r ? <Cargando etiqueta="Cargando ranking"><SkFilas n={5} /></Cargando> : r.items.length === 0 ? (
         <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-line px-4 text-center text-sm text-muted"><p>{hayFiltros ? 'Sin gastos con estos filtros.' : 'Todavía no hay movimientos en este período.'}</p></div>
       ) : (
-        <ol aria-label="Ranking" className="flex flex-col gap-0.5">
-          {r.items.slice(0, 5).map((it, i) => {
+        <ol aria-label="Ranking" data-total={r.total} className="flex flex-col gap-0.5">
+          {r.items.slice(0, cuantos).map((it, i) => {
             const x = info(dim, it.id), sel = filtros[dim] === it.id, col = colorVar(x?.color_css ?? ''), cx = ctx(dim, it.id), dup = r.items.filter((o) => info(dim, o.id)?.name === x?.name).length > 1
             return (
               <li key={it.id}>
@@ -128,7 +129,7 @@ export function RankingTendencia({ catalogo, filtros, hoy, seleccionar }: Props)
           })}
         </ol>
       )}
-      {r && <p className="text-[10px] text-muted">% sobre el total del ranking ({formatSoles(r.total)}).</p>}
+      {r && r.items.length > 5 && <button type="button" aria-expanded={cuantos === 10} onClick={() => setCuantos(cuantos === 5 ? 10 : 5)} className="self-center rounded-full border border-line px-3 py-1 text-xs font-semibold text-pri transition-colors hover:bg-surface-2">{cuantos === 5 ? 'Ver hasta 10' : 'Ver solo 5'}</button>}
     </Tarjeta>
   )
 }

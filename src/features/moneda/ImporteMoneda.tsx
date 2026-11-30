@@ -37,7 +37,7 @@ const METODOS: { valor: Exclude<MetodoConversion, 'none'>; etiqueta: string }[] 
   { valor: 'manual', etiqueta: 'Personalizado' },
   { valor: 'exact', etiqueta: 'Cargo exacto' },
 ]
-const MONEDAS_UI: { valor: Moneda; etiqueta: string }[] = [{ valor: 'USD', etiqueta: 'US$ USD' }, { valor: 'PEN', etiqueta: 'S/ PEN' }]
+const MONEDAS_UI: { valor: Moneda; etiqueta: string }[] = [{ valor: 'PEN', etiqueta: 'S/ PEN' }, { valor: 'USD', etiqueta: 'US$ USD' }]
 /** Fuente abreviada para la línea de tipo de cambio. */
 const tc = (fuente?: string | null) => (!fuente || fuente === 'Usuario' ? '' : fuente.replace('BCRP:PD04640PD', 'BCRP'))
   + (fuente && fuente !== 'Usuario' ? ' ·' : '')

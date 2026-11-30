@@ -94,7 +94,7 @@ test.describe('Dashboard', () => {
     await page.mouse.move(caja.x + caja.width * 0.12, caja.y + caja.height * 0.5, { steps: 6 })
     await page.mouse.down()
     await page.mouse.up()
-    await expect(page.getByRole('button', { name: 'Quitar día' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Limpiar día' })).toBeVisible()
     await expect(page).toHaveURL(/dia=\d{4}-\d{2}-\d{2}/)
     const dia = new URL(page.url()).searchParams.get('dia')!
     await expect.poll(() => valorKpi(page, 'Gasto con filtros actuales')).toBeCloseTo(sqlTotal(`and expense_date = '${dia}'`), 2)
@@ -152,8 +152,8 @@ test.describe('Dashboard', () => {
     const esperado = sqlTotal(`and payment_method_id = (select id from public.medios_pago where household_id = ${HID} and name = 'Yape')`)
     expect(esperado).toBeLessThan(sinFiltro) // el filtro realmente reduce el conjunto
     await expect.poll(() => sumaDona(page)).toBeCloseTo(esperado, 1)
-    // El pie del Ranking declara el total sobre el que calcula los porcentajes: es el del filtro
-    const totalRanking = async () => dinero((await ranking.getByText(/^% sobre el total del ranking/).textContent())!.match(/S\/\s*[\d.,]+/)![0])
+    // El Ranking expone el total sobre el que calcula los porcentajes: es el del filtro
+    const totalRanking = async () => Number(await ranking.getByRole('list', { name: 'Ranking' }).getAttribute('data-total'))
     await expect.poll(totalRanking).toBeCloseTo(esperado, 1)
     // El ámbito elegido en la dona también llega al Ranking
     await filaAmbito(page, 'Personal').click()

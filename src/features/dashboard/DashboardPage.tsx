@@ -1,19 +1,22 @@
 import { AyudaInfo } from '@/components/ui/Hint'
-import { ArrowLeftRight, ArrowRight, Minus, RefreshCw, TrendingDown, TrendingUp, Trophy, Wallet, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import * as Tabs from '@radix-ui/react-tabs'
+import { ArrowLeftRight, ArrowRight, ChartColumn, ChevronLeft, ChevronRight, Gauge, Minus, RefreshCw, Sparkles, TrendingDown, TrendingUp, TriangleAlert, Trophy, Wallet, X } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { Combobox } from '@/components/ui/Combobox'
 import { ItemIcon } from '@/components/ui/ItemIcon'
 import { ErrorState, Pill } from '@/components/ui/States'
-import { diasEnRango, esMesCompleto, rangoComparable, serieDiaria, textoVariacion } from '@/domain/dashboard'
+import { diasEnRango, esMesCompleto, rangoComparable, referenciaPresupuesto, saldoPresupuesto, serieDiaria, textoVariacion } from '@/domain/dashboard'
 import { sumar } from '@/domain/dinero'
 import { hayCruzados, paramsGastos } from '@/domain/filtrosCruzados'
 import { resumirPresupuesto } from '@/domain/presupuesto'
 import { useCompletarCotizaciones } from '@/features/moneda/useValoracion'
 import { cn } from '@/lib/cn'
+import { SkAnalisis, SkHistorico } from './analiticas/esqueletos'
+import { DetalleDia } from './analiticas/DetalleDia'
 import { colorVar } from '@/lib/icons'
-import { formatFecha, formatFechaLarga, formatMes, formatSoles } from '@/lib/format'
+import { formatFecha, formatMes, formatSoles } from '@/lib/format'
 import { agruparPorNombre, idsDe, valorDeGrupo } from '@/domain/idsFiltro'
 import { opciones, opcionesAgrupadas, useCatalogo } from '@/features/catalogo/useCatalogo'
 import { useRegistroGasto } from '@/features/gastos/RegistroGasto'
@@ -29,7 +32,12 @@ import { FiltroFecha } from '@/components/ui/FiltroFecha'
 import { useHoy } from '@/features/fondos/useHoy'
 import { useDashboardPanel } from './useDashboard'
 import { useProyeccion } from './useProyeccion'
-import { useFiltrosDashboard } from './useFiltrosDashboard'
+import { useFiltrosDashboard, type Vista } from './useFiltrosDashboard'
+
+// Las pestañas nuevas se descargan solo al abrirlas.
+const Historico = lazy(() => import('./analiticas/Historico'))
+const Analisis = lazy(() => import('./analiticas/Analisis'))
+const VISTAS = [{ v: 'resumen', l: 'Resumen', icono: Gauge }, { v: 'historico', l: 'Histórico', icono: ChartColumn }, { v: 'analisis', l: 'Análisis', icono: Sparkles }] as const
 
 const TIPOS = [{ value: 'fixed', label: 'Fijo', icon: 'repeat' }, { value: 'variable', label: 'Variable', icon: 'tag' }]
 
@@ -43,11 +51,26 @@ function Aviso({ titulo, texto, children }: { titulo?: string; texto: string; ch
   )
 }
 
+/** Elegir un día con teclado, sin depender del gráfico. */
+function SelectorDia({ serie, dia, formato, onDia }: { serie: PuntoGrafico[]; dia: string; formato: string; onDia: (f: string) => void }) {
+  const i = serie.findIndex((p) => p.fecha === dia)
+  return (
+    <div className="flex items-center gap-1">
+      <Button variant="secondary" aria-label="Día anterior" disabled={i <= 0} onClick={() => onDia(serie[i - 1].fecha)} className="px-2"><ChevronLeft className="size-4" aria-hidden="true" /></Button>
+      <div className="w-52 min-w-0">
+        <Combobox aria-label="Elegir día" searchable={false} placeholder="Elegir día…" value={dia || null} onChange={(v) => { if (v) onDia(v) }}
+          options={serie.map((p) => ({ value: p.fecha, label: `${formatFecha(p.fecha, formato)} · ${formatSoles(p.gasto)}`, icon: 'calendar' }))} className="[&_button]:h-10" />
+      </div>
+      <Button variant="secondary" aria-label="Día siguiente" disabled={i < 0 || i >= serie.length - 1} onClick={() => onDia(serie[i + 1].fecha)} className="px-2"><ChevronRight className="size-4" aria-hidden="true" /></Button>
+    </div>
+  )
+}
+
 export function DashboardPage() {
   const navigate = useNavigate()
   const { abrir: abrirNuevo } = useRegistroGasto()
   const catalogo = useCatalogo()
-  const { filtros, seleccionar, fijarPeriodo, limpiar } = useFiltrosDashboard(catalogo)
+  const { filtros, seleccionar, fijarPeriodo, limpiar, vista, cambiarVista } = useFiltrosDashboard(catalogo)
   const { desde, hasta } = filtros
   const valido = desde <= hasta
 
@@ -130,8 +153,12 @@ export function DashboardPage() {
         : comp.parcial ? `Mismo tramo anterior (${formatFecha(ant.desde, formato)} – ${formatFecha(ant.hasta, formato)}): ${formatSoles(totalPrev)}` : `Período anterior: ${formatSoles(totalPrev)}`
 
 
-  const resumenGrafico = `Gasto acumulado de ${etiquetaPeriodo}${cruzados ? ' con filtros' : ''}: ${formatSoles(total)}${proyeccion !== null ? `, cierre estimado ${formatSoles(proyeccion)} (estimación${proy?.confiabilidad === 'preliminar' ? ' preliminar' : ''})` : ''}`
-  const delDiaTexto = filtros.dia ? formatFechaLarga(filtros.dia) : ''
+  // El presupuesto del panel no depende de los filtros: con ellos se sigue dibujando, rotulado como total.
+  const limite = referenciaPresupuesto(presupuesto, desde, hasta, hayFiltrosSerie)
+  const gastadoSerie = serie.filter((p) => p.acumulado !== null).at(-1)?.acumulado ?? null
+  const saldoLimite = limite && gastadoSerie !== null ? saldoPresupuesto(gastadoSerie, limite.valor) : null
+
+  const resumenGrafico = `Gasto acumulado de ${etiquetaPeriodo}${cruzados ? ' con filtros' : ''}: ${formatSoles(total)}${proyeccion !== null ? `, cierre estimado ${formatSoles(proyeccion)} (estimación${proy?.confiabilidad === 'preliminar' ? ' preliminar' : ''})` : ''}${limite ? `, ${limite.etiqueta.toLowerCase()} ${formatSoles(limite.valor)}` : ', sin presupuesto configurado'}`
 
   const categoriasOpc = catalogo.categorias.filter((c) => !filtros.ambito || c.ambito_id === filtros.ambito)
   const catsElegidas = idsDe(filtros.categoria)
@@ -173,11 +200,30 @@ export function DashboardPage() {
               <Button variant="secondary" onClick={reintentar}>Reintentar</Button>
             </div>
           )}
+          <Tabs.Root value={vista} onValueChange={(v) => cambiarVista(v as Vista)} className="flex min-w-0 flex-col gap-4">
+          <Tabs.List aria-label="Vistas del dashboard" className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1 shadow-sm sm:inline-grid sm:self-start">
+            {VISTAS.map((x) => (
+              <Tabs.Trigger key={x.v} value={x.v} className="flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted transition-all hover:text-fg data-[state=active]:bg-pri data-[state=active]:text-pri-fg data-[state=active]:shadow-md sm:px-5">
+                <x.icono className="size-4 shrink-0" aria-hidden="true" />{x.l}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
           {sinCatalogo && (
             <Aviso titulo="Empieza configurando tu catálogo" texto="Crea tus ámbitos, categorías y medios de pago; luego tus fondos con su presupuesto y, por último, registra tu primer gasto.">
               <Button onClick={() => navigate('/catalogo')}>Ir al Catálogo</Button><Button variant="secondary" onClick={() => navigate('/fondos')}>Ir a Fondos</Button>
             </Aviso>
           )}
+          <Tabs.Content value="historico" className="min-w-0">
+            <Suspense fallback={<SkHistorico />}>
+              <Historico catalogo={catalogo} filtros={filtros} hasta={hasta} hoy={hoyZona} formato={formato} verMes={(d, h) => cambiarVista('resumen', { desde: d, hasta: h })} />
+            </Suspense>
+          </Tabs.Content>
+          <Tabs.Content value="analisis" className="min-w-0">
+            <Suspense fallback={<SkAnalisis />}>
+              <Analisis catalogo={catalogo} filtros={filtros} desde={desde} hasta={hasta} hoy={hoyZona} formato={formato} fondos={panel?.fondos ?? []} onDia={(f) => seleccionar('dia', f)} onPeriodo={fijarPeriodo} />
+            </Suspense>
+          </Tabs.Content>
+          <Tabs.Content value="resumen" className="flex min-w-0 flex-col gap-4">
           <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <TarjetaKpi acento="indigo" icono={Wallet} etiqueta={cruzados ? 'Gasto con filtros actuales' : 'Gasto del período'} valor={formatSoles(total)} nota={`${cantidad} movimientos · ${filtros.dia ? '1 día' : `${dias} días`}`} />
             <TarjetaKpi acento="sky" icono={ArrowLeftRight} etiqueta="Movimientos" valor={String(cantidad)} nota={`${Number(panel?.dias_con_gasto ?? 0)} días con gasto`} />
@@ -191,7 +237,7 @@ export function DashboardPage() {
 
           <PresupuestoConsolidado r={resumen} etiquetaPeriodo={etiquetaPeriodo} />
 
-          <Tarjeta titulo="Gasto acumulado" filtrada={hayFiltrosSerie}>
+          <Tarjeta titulo="Gasto acumulado" filtrada={hayFiltrosSerie} derecha={<SelectorDia serie={serie} dia={filtros.dia} formato={formato} onDia={(f) => seleccionar('dia', f)} />}>
             {sinMovimientos && !sinCatalogo && (cruzados ? (
               <p role="note" className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">No hay gasto con estos filtros.</p>
             ) : (
@@ -203,7 +249,8 @@ export function DashboardPage() {
               <Pill tone="pri">{cruzados ? 'Con filtros' : 'Real'}: {formatSoles(total)}</Pill>
               {proy?.aplicable && proyeccion !== null && <Pill tone="warn">Cierre estimado{proy.confiabilidad === 'preliminar' ? ' (preliminar)' : ''}: {formatSoles(proyeccion)}</Pill>}
               {proy?.aplicable && proyeccion === null && <Pill tone="neutral">Proyección: datos insuficientes</Pill>}
-              {presupuesto !== null && !hayFiltrosSerie && <Pill tone="neutral">Presupuesto: {formatSoles(presupuesto)}</Pill>}
+              {limite ? <Pill tone="neutral">{limite.etiqueta}: {formatSoles(limite.valor)}</Pill> : <Pill tone="neutral">Sin presupuesto configurado</Pill>}
+              {saldoLimite?.exceso && <Pill tone="bad"><TriangleAlert className="size-3.5" aria-hidden="true" />{limite?.filtrado ? 'Lo filtrado supera el presupuesto total en' : 'Presupuesto superado en'} {formatSoles(saldoLimite.importe)}</Pill>}
             {proy?.aplicable && (
               <AyudaInfo label="Información de la estimación"><div role="note" className="flex flex-col gap-1 rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">
                 {proy.motivo && <p>{proy.motivo}{proy.lineal !== null && <> Referencia lineal, <b>no fiable</b>: <span className="num">{formatSoles(proy.lineal)}</span> (promedio de los días transcurridos × días del mes).</>}</p>}
@@ -212,23 +259,20 @@ export function DashboardPage() {
               </div></AyudaInfo>
             )}
             </div>
-            <GraficoAcumulado serie={serie} formato={formato} dia={filtros.dia || null} onDia={(f) => seleccionar('dia', f)} mostrarIdeal={!hayFiltrosSerie && presupuesto !== null} resumen={resumenGrafico} />
+            <GraficoAcumulado serie={serie} formato={formato} dia={filtros.dia || null} onDia={(f) => seleccionar('dia', f)} mostrarIdeal={!hayFiltrosSerie && presupuesto !== null} resumen={resumenGrafico} presupuesto={limite} cierre={cierre} />
             <div className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-5 bg-[var(--chart-series-1)]" /> Gasto acumulado</span>
               {proyeccion !== null && <span className="inline-flex items-center gap-1.5"><span className="w-5 border-t-2 border-dashed" style={{ borderColor: 'var(--chart-series-5)' }} /> Cierre estimado (modelo ajustado)</span>}
               {!hayFiltrosSerie && presupuesto !== null && <span className="inline-flex items-center gap-1.5"><span className="w-5 border-t-2 border-dotted" style={{ borderColor: 'var(--muted)' }} /> Ritmo ideal</span>}
+              {limite && <span className="inline-flex items-center gap-1.5"><span className="w-5 border-t-[1.5px]" style={{ borderColor: 'var(--chart-series-6)' }} /> {limite.etiqueta}</span>}
             </div>
             <div className="border-t border-line pt-3">
               <p className="mb-1 text-sm font-semibold">Gasto diario</p>
               <GraficoDiario serie={serie} formato={formato} dia={filtros.dia || null} onDia={(f) => seleccionar('dia', f)} />
             </div>
-            {filtros.dia && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm" role="status">
-                <p><b className="capitalize">{delDiaTexto}</b> · {cantidad} {cantidad === 1 ? 'movimiento' : 'movimientos'} · <span className="num">{formatSoles(total)}</span></p>
-                <Button variant="ghost" onClick={() => seleccionar('dia', filtros.dia)}>Quitar día</Button>
-              </div>
-            )}
           </Tarjeta>
+
+          {filtros.dia && <DetalleDia dia={filtros.dia} filtros={filtros} catalogo={catalogo} formato={formato} onLimpiar={() => seleccionar('dia', filtros.dia)} />}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Tarjeta titulo="Distribución por ámbito" filtrada={Boolean(filtros.categoria || filtros.subcategoria || filtros.medio || filtros.tipo || filtros.dia)}>
@@ -271,6 +315,8 @@ export function DashboardPage() {
 
             <RankingTendencia catalogo={catalogo} filtros={filtros} hoy={hoyZona} seleccionar={seleccionar} />
           </div>
+          </Tabs.Content>
+          </Tabs.Root>
         </div>
       )}
     </div>
