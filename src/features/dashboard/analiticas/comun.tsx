@@ -4,16 +4,15 @@ import { IconoAcento, type Acento } from '@/components/ui/Acento'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 
-/** Tarjeta de las nuevas analíticas: icono de color, título, descripción y controles. */
-export function Seccion({ titulo, descripcion, icono, acento, derecha, children }: { titulo: string; descripcion?: ReactNode; icono: ComponentType<{ className?: string }>; acento: Acento; derecha?: ReactNode; children: ReactNode }) {
+/** Tarjeta de las nuevas analíticas: icono de color, título y controles. */
+export function Seccion({ titulo, icono, acento, derecha, children }: { titulo: string; icono: ComponentType<{ className?: string }>; acento: Acento; derecha?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={titulo} className="anim-pop flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <IconoAcento icono={icono} acento={acento} size="md" />
           <div className="min-w-0">
             <h2 className="font-display text-base font-bold">{titulo}</h2>
-            {descripcion && <p className="text-xs text-muted">{descripcion}</p>}
           </div>
         </div>
         {derecha}

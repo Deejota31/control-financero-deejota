@@ -152,8 +152,8 @@ test.describe('Dashboard', () => {
     const esperado = sqlTotal(`and payment_method_id = (select id from public.medios_pago where household_id = ${HID} and name = 'Yape')`)
     expect(esperado).toBeLessThan(sinFiltro) // el filtro realmente reduce el conjunto
     await expect.poll(() => sumaDona(page)).toBeCloseTo(esperado, 1)
-    // El pie del Ranking declara el total sobre el que calcula los porcentajes: es el del filtro
-    const totalRanking = async () => dinero((await ranking.getByText(/^% sobre el total del ranking/).textContent())!.match(/S\/\s*[\d.,]+/)![0])
+    // El Ranking expone el total sobre el que calcula los porcentajes: es el del filtro
+    const totalRanking = async () => Number(await ranking.getByRole('list', { name: 'Ranking' }).getAttribute('data-total'))
     await expect.poll(totalRanking).toBeCloseTo(esperado, 1)
     // El ámbito elegido en la dona también llega al Ranking
     await filaAmbito(page, 'Personal').click()

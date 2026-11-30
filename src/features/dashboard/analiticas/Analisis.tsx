@@ -131,7 +131,7 @@ function Calendario({ catalogo, desde, hasta, hoy, filtros, filas, onDia, onPeri
   }
   const nombre = formatMes(`${mes}-01`)
   return (
-    <Seccion titulo="Calendario de gastos" descripcion="Más intenso, más gasto. Pulsa un día para ver sus movimientos; con el teclado, usa las flechas." icono={CalendarDays} acento="indigo"
+    <Seccion titulo="Calendario de gastos" icono={CalendarDays} acento="indigo"
       derecha={<div className="flex items-center gap-1 rounded-xl border border-line p-1">
         <Button variant="ghost" aria-label="Mes anterior" disabled={!mesCompleto && mes <= primero} onClick={() => ir(-1)}><ChevronLeft className="size-4" aria-hidden="true" /></Button>
         <span className="min-w-32 text-center text-sm font-bold" aria-live="polite">{nombre}</span>
@@ -167,7 +167,6 @@ function Calendario({ catalogo, desde, hasta, hoy, filtros, filas, onDia, onPeri
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3"><span className="text-xs font-semibold text-muted">Intensidad:</span>{['Sin gasto', 'Bajo', 'Medio', 'Alto', 'Muy alto'].map((t, n) => <Marca key={t} color={n ? NIVEL[n] : 'var(--surface-2)'} texto={t} />)}<span className="text-xs text-muted">Borde punteado: fecha futura</span></div>
-      <p className="text-center text-xs text-muted">Los niveles agrupan por cuartos los días con gasto del mes, así una compra grande no apaga los demás. Las rayas repiten el nivel.</p>
     </Seccion>
   )
 }
@@ -214,7 +213,7 @@ function MapaGastos({ catalogo, formato, filas, variacion }: { catalogo: Catalog
     : ruta.length ? { clave: NIVELES[ruta.length - 1], id: actualId, filas: nivel.filter((g) => g.status === 'active') } : null
   const nombreFoco = foco ? de(foco.clave, foco.id).name : ''
   return (
-    <Seccion titulo="Mapa de gastos" descripcion="Ámbito → categoría → subcategoría. El tamaño de cada bloque es proporcional al gasto." icono={LayoutGrid} acento="violet">
+    <Seccion titulo="Mapa de gastos" icono={LayoutGrid} acento="violet">
       <div className="flex flex-wrap items-center gap-2">
         <nav aria-label="Nivel del mapa" className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-surface-2 p-1 text-sm">
           <button type="button" aria-current={!ruta.length ? 'page' : undefined} disabled={!ruta.length} onClick={() => ir([])} className="rounded-lg px-2.5 py-1 font-semibold text-pri enabled:hover:bg-surface disabled:bg-surface disabled:text-fg">Todos los ámbitos</button>
@@ -288,7 +287,7 @@ function Medios({ firma, catalogo, formato, filas, variacion }: { firma: string;
   const maximo = Math.max(1, ...datos.map((d) => d.total))
   const detalle = datos.find((d) => d.id === sel)
   return (
-    <Seccion titulo="Medios de pago" descripcion="Con qué pagaste en el período." icono={CreditCard} acento="sky"
+    <Seccion titulo="Medios de pago" icono={CreditCard} acento="sky"
       derecha={<Segmentado etiqueta="Presentación de medios" valor={tipo} onCambio={setTipo} opciones={[{ id: 'barras', nombre: 'Barras' }, { id: 'dona', nombre: 'Dona' }]} />}>
       <div className={cn('grid min-w-0 gap-4', tipo === 'dona' && todo > 0 && 'lg:grid-cols-[18rem_minmax(0,1fr)]')}>
         {tipo === 'dona' && todo > 0 && (
@@ -338,7 +337,7 @@ function Fondos({ firma, catalogo, formato, desde, hasta, fondos, gastos, filtro
   const elegido = fondos.find((f) => f.fund_id === sel)
   const movimientos = elegido ? movimientosDeFondo(sel, datos.fondos, datos.imputaciones, filtros.dia ? gastos.filter((g) => g.expense_date === filtros.dia) : gastos) : []
   return (
-    <Seccion titulo="Consumo por fondo" descripcion="Presupuesto y consumo de los fondos activos de los meses del período, cada uno en su moneda." icono={PiggyBank} acento="green">
+    <Seccion titulo="Consumo por fondo" icono={PiggyBank} acento="green">
       {datos.cargando && <Cargando etiqueta="Cargando fondos"><SkFilas n={2} /></Cargando>}
       {!fondos.length ? <EmptyState title="Sin fondos en este período" description="Configura fondos en el módulo Fondos para ver su consumo." /> : (
         <>

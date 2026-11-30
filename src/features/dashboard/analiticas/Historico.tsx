@@ -117,7 +117,7 @@ function Evolucion({ firma, serie, selector, catalogo, formato, verMes }: { firm
     return { porDia, ambitos: agruparMovimientos(sel.filas, 'ambito_id').slice(0, 3) }
   })()
   return (
-    <Seccion titulo="Evolución mensual" descripcion="Gasto total por mes. El mes en curso se compara con el mismo tramo del anterior." icono={ChartColumn} acento="indigo"
+    <Seccion titulo="Evolución mensual" icono={ChartColumn} acento="indigo"
       derecha={<div className="flex flex-wrap gap-2"><Segmentado etiqueta="Presentación" valor={tipo} onCambio={setTipo} opciones={[{ id: 'barras', nombre: 'Barras' }, { id: 'lineas', nombre: 'Líneas' }]} />{selector}</div>}>
       <div className="h-72 min-w-0 cursor-pointer" role="img" aria-label={`Gasto mensual: ${serie.map((m) => `${nombreMes(m.mes)} ${formatSoles(m.total)}`).join(', ')}`} onClick={(e) => { const d = elementoPulsado(e, datos, tipo === 'barras' ? 'bandas' : 'puntos'); if (d) setElegido(d.mes) }}>
         <ResponsiveContainer>
@@ -199,7 +199,7 @@ function Presupuestos({ firma, serie, presupuestos, catalogo, formato, filtrado 
   const sel = datos.find((x) => x.mes === elegido)
   const mesSel = serie.find((m) => m.mes === elegido)
   return (
-    <Seccion titulo="Presupuesto vs gasto real" descripcion="Presupuesto es lo asignado a los fondos del mes; gasto real, lo registrado. Los fondos en dólares se valorizan como en el presupuesto consolidado." icono={Scale} acento="teal">
+    <Seccion titulo="Presupuesto vs gasto real" icono={Scale} acento="teal">
       {filtrado && <p role="note" className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">El presupuesto no se reparte entre filtros: se muestra solo el gasto filtrado.</p>}
       <div className="h-72 min-w-0 cursor-pointer" role="img" aria-label={`Presupuesto y gasto por mes: ${datos.map((d) => `${nombreMes(d.mes)} ${texto(d.mes)}`).join(', ')}`} onClick={(e) => { const d = elementoPulsado(e, datos, 'bandas'); if (d) setElegido(d.mes) }}>
         <ResponsiveContainer>
@@ -306,7 +306,7 @@ function PorAmbito({ firma, serie, catalogo, formato, filtradas, hoy }: { firma:
   const ejes = <><CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} /><XAxis dataKey="mes" tick={EJE} tickFormatter={corto} tickLine={false} axisLine={{ stroke: 'var(--line)' }} /><YAxis tick={EJE} width={64} tickFormatter={formatSolesCorto} tickLine={false} axisLine={false} {...ejeVacio(vacio)} /><Tooltip content={(p) => contenidoTooltip(p as unknown as Parameters<typeof contenidoTooltip>[0])} cursor={{ fill: 'var(--surface-2)', stroke: 'var(--line-strong)' }} wrapperStyle={ENVOLTORIO} /></>
   const chip = (on: boolean) => cn('inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors', on ? 'border-pri bg-pri-soft text-pri' : 'border-line text-muted hover:bg-surface-2')
   return (
-    <Seccion titulo="Evolución por ámbito" descripcion="Compara cuánto gastaste en cada ámbito. Pulsa una barra o un importe de la tabla para ver el detalle." icono={Layers} acento="violet"
+    <Seccion titulo="Evolución por ámbito" icono={Layers} acento="violet"
       derecha={<Segmentado etiqueta="Modo de comparación" valor={modo} onCambio={(v) => { setModo(v); setActiva('') }} opciones={[{ id: 'apiladas', nombre: 'Apiladas' }, { id: 'agrupadas', nombre: 'Agrupadas' }, { id: 'lineas', nombre: 'Líneas' }]} />}>
       <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Ámbitos a comparar">
         <button type="button" aria-pressed={!elegidos.length} onClick={() => setElegidos([])} className={chip(!elegidos.length)}>Todos</button>
